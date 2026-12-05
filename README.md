@@ -50,12 +50,12 @@ Each member can override the provider, model, reasoning effort, directory and ap
 ## Files on disk
 
 ```
-<workspace>/.dsh-crew/
+~/.dsh-crew/
   state.json          members, groups, work, notes, skills, settings, activity
   work/<member>/      each member's isolated working directory
 ```
 
-Set `DSH_CREW_DIR` to keep state elsewhere. `DSH_CREW_LEAD_PRESET`, `DSH_CREW_MEMBER_PRESET` and `DSH_CREW_PROVIDER` change the presets and the subagent provider.
+One crew per user, not per workspace. Set `DSH_CREW_DIR` to keep state elsewhere. `DSH_CREW_LEAD_PRESET`, `DSH_CREW_MEMBER_PRESET` and `DSH_CREW_PROVIDER` change the presets and the subagent provider.
 
 ## Limits
 

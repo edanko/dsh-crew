@@ -10,7 +10,7 @@
 
 ## Retention
 
-`state.json` holds members, groups, work, notes, skills, settings and a bounded activity array. Work records are not pruned automatically; archive members instead of deleting them, and keep the board short by rerunning into new records only when needed.
+State lives in `~/.dsh-crew/` (one crew per user), overridable with `DSH_CREW_DIR`. `state.json` holds members, groups, work, notes, skills, settings and a bounded activity array. Work records are not pruned automatically; archive members instead of deleting them, and keep the board short by rerunning into new records only when needed.
 
 ## Troubleshooting
 

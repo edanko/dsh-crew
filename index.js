@@ -1,4 +1,5 @@
 /** Crew host entry: store, domain, sessions, Lead tools and the management API. */
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from './lib/store.js'
 import { Crew } from './lib/crew.js'
@@ -10,22 +11,15 @@ import { resolveSettings } from './lib/settings.js'
 export const name = '@local/dsh-crew'
 export const inject = ['agents', 'sessionController', 'subagents', 'tools', 'systemPrompt', 'webServer']
 
-/** Resolve the directory that holds `state.json`: explicit env wins, otherwise the workspace. */
-function stateDirectory(ctx) {
-  if (process.env.DSH_CREW_DIR) return process.env.DSH_CREW_DIR
-  let workspace = ''
-  try {
-    workspace = ctx.get('workingDirectory')?.defaultDirectory || ''
-  } catch {
-    workspace = ''
-  }
-  return join(workspace || process.cwd(), '.dsh-crew')
+/** The directory that holds `state.json` and isolated member directories. */
+function stateDirectory() {
+  return process.env.DSH_CREW_DIR || join(homedir(), '.dsh-crew')
 }
 
 export function apply(ctx) {
   const log = ctx.logger
   const config = {
-    stateDir: stateDirectory(ctx),
+    stateDir: stateDirectory(),
     leadPreset: process.env.DSH_CREW_LEAD_PRESET || 'standard',
     memberPreset: process.env.DSH_CREW_MEMBER_PRESET || 'standard',
     subagentProvider: process.env.DSH_CREW_PROVIDER || 'spawn',
