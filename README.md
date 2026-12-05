@@ -60,7 +60,7 @@ repository will either work elsewhere or fail. Set **Settings → Isolation → 
 populate it once, before the member's first dispatch:
 
 ```sh
-git worktree add "$DSH_CREW_DIR" -b "$DSH_CREW_MEMBER" HEAD
+git worktree add "$DSH_CREW_DIR" -b "crew/$DSH_CREW_MEMBER_ID" HEAD
 ```
 
 It runs with `sh` in the isolation root, with these variables, and has ten minutes:

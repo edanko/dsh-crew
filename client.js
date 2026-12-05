@@ -495,7 +495,7 @@ window.__ModuleLoader__.load({
       ['isolation', 'Isolation', [
         ['mode', 'Mode', 'select', ['isolated', 'shared', 'custom']],
         ['root', 'Root directory', 'text', 'empty = inside .dsh-crew'],
-        ['prepare', 'Prepare command', 'area', 'Runs once in an empty member directory, e.g. git worktree add "$DSH_CREW_DIR" -b "$DSH_CREW_MEMBER" HEAD'],
+        ['prepare', 'Prepare command', 'area', 'Runs once in an empty member directory, e.g. git worktree add "$DSH_CREW_DIR" -b "crew/$DSH_CREW_MEMBER_ID" HEAD'],
       ]],
       ['lead', 'Lead', [['persona', 'Persona', 'area'], ['brief', 'Standing brief', 'area']]],
       ['schedule', 'Schedules', [['timeZone', 'Time zone', 'text', 'IANA, e.g. Europe/Moscow']]],
