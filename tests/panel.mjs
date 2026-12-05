@@ -131,20 +131,34 @@ assert.equal(sidebar.options.id, 'crew')
 assert.equal(sidebar.options.label(), 'Crew', 'the sidebar label comes from the dictionary')
 
 // --- mount -----------------------------------------------------------------------------------
-const root = ReactDOMClient.createRoot(document.getElementById('root'))
-const settle = async (ms = 60) => { await new Promise((resolve) => setTimeout(resolve, ms)) }
-root.render(React.createElement(main.component, { t: () => '' }))
-await settle()
-
 const text = () => document.body.textContent
+const $ = (selector) => document.querySelector(selector)
+const $$ = (selector) => [...document.querySelectorAll(selector)]
 /** The declarations of one class rule from the panel stylesheet. */
 const cssRule = (name) => {
-  const sheet = document.querySelector('style[data-plugin="dsh-crew"]')?.textContent ?? ''
+  const sheet = $('style[data-plugin="dsh-crew"]')?.textContent ?? ''
   const match = sheet.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))
   return match ? match[1] : ''
 }
-const $ = (selector) => document.querySelector(selector)
-const $$ = (selector) => [...document.querySelectorAll(selector)]
+
+/**
+ * Wait for a condition instead of sleeping. React renders asynchronously outside `act()`, so a fixed
+ * delay is a race: it passed locally and failed on a slower runner. Polling makes the test say what it
+ * is waiting for, and fails with that name instead of a null dereference.
+ */
+const waitFor = async (predicate, label, timeoutMs = 5000) => {
+  const start = Date.now()
+  for (;;) {
+    if (predicate()) return
+    if (Date.now() - start > timeoutMs) throw new Error(`timed out waiting for ${label}`)
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  }
+}
+const selectedTab = (index) => $$('[role="tab"]')[index]?.getAttribute('aria-selected') === 'true'
+
+const root = ReactDOMClient.createRoot(document.getElementById('root'))
+root.render(React.createElement(main.component, { t: () => '' }))
+await waitFor(() => $('.cr-summary'), 'the panel to load and render its state')
 
 assert.ok($('.cr-root'), 'the panel root renders')
 assert.ok(requests.some((r) => r.url === '/api/crew/state'), 'the panel polls its state route')
@@ -195,15 +209,15 @@ assert.ok(button, 'the question has an answer control')
 // Every tab renders its own content without crashing, and exactly one tab stays selected.
 const click = async (index) => {
   $$('[role="tab"]')[index].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
-  await settle()
+  await waitFor(() => selectedTab(index), `tab ${index} to become selected`)
   const strip = $$('[role="tab"]')
   assert.equal(strip.filter((tab) => tab.getAttribute('aria-selected') === 'true').length, 1, 'one selected tab')
   assert.equal(strip[index].getAttribute('aria-selected'), 'true')
 }
-// ArrowRight on the strip moves to the next tab and moves focus with it.
+// ArrowRight on the strip moves to the next tab.
 tablist.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
-await settle()
-assert.equal($$('[role="tab"]')[1].getAttribute('aria-selected'), 'true', 'ArrowRight selects the next tab')
+await waitFor(() => selectedTab(1), 'ArrowRight to select the next tab')
+assert.equal($('[role="tabpanel"]').getAttribute('aria-labelledby'), 'cr-tab-members')
 assert.equal($('[role="tabpanel"]').getAttribute('aria-labelledby'), 'cr-tab-members')
 
 await click(1)
