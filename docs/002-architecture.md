@@ -23,10 +23,11 @@ Crew is a DSH bundle with two halves and no build step.
   It is renamed **Crew Lead** after it resolves. Its tools and prompt section are registered on
   `agent/created` (and on `resolveAgent`) for that exact session id and preset.
 - The `dsh-crew-lead` preset is declared in this bundle's patch: persona, instructions, time,
-  read-only files, search, skills, compaction, todo and web. It has **no shell and no editor**.
+  skills and compaction. It has **no shell, no editor and no file access**.
 - On top of that, `decorate` installs `tools.restrict({ allow: LEAD_TOOLS })` for the Lead: the crew
-  tools plus read/search/web/skill/todo/ask. The Lead cannot edit, write, run a command, or reach the
-  generic `tool_call` bridge or the profile's MCP tools, so coordination is the only way it can act.
+  tools, `skill` and `ask_user_question`. The Lead cannot read a file, run a command, browse the web,
+  edit, write, or reach the generic `tool_call` bridge or the profile's MCP tools, so dispatching is
+  the only way it can act.
 
   This is deliberate. A Lead that can code does the work itself — the first live session proved it,
   calling `bash` and `read` for 15 steps and never dispatching.

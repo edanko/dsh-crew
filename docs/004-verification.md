@@ -56,8 +56,14 @@ The first live Lead session (`session-f6836eba…`) had the full tool surface an
 the system prompt and every `crew_*` tool in the request header, so registration and prompting were
 correct; the tool surface was the problem.
 
-The Lead now runs without a shell or editor and with `tools.restrict({ allow: LEAD_TOOLS })`.
-`tests/lead.mjs` asserts the restriction includes `crew_dispatch` and excludes `bash` and `edit`.
+The first fix removed the shell; the second live session (`session-bd39535f…`) then spent its turn
+reading eight files with `read`/`grep` and never dispatched. Reading is doing the work.
+
+The Lead now runs with `tools.restrict({ allow: LEAD_TOOLS })` where the list is only the crew
+tools, `skill` and `ask_user_question`; the preset mounts no filesystem, shell, todo or web. Its
+prompt says reading the project is the member's job and names the workspace. `tests/lead.mjs`
+asserts the restriction includes `crew_dispatch` and excludes `bash`, `edit`, `write`, `read`,
+`grep`, `glob`, `read_image` and `tool_call`.
 
 ## Pending the restart
 

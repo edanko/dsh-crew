@@ -69,8 +69,9 @@ assert.equal(created[0].cwd, undefined)
 assert.deepEqual(renamed.at(-1), { sessionId: created[0].sessionId, title: 'Crew Lead' })
 assert.ok(decorated.includes('crew_members'))
 assert.ok(restrictions.some((r) => Array.isArray(r.allow) && r.allow.includes('crew_dispatch')))
-assert.ok(!restrictions.at(-1).allow.includes('bash'))
-assert.ok(!restrictions.at(-1).allow.includes('edit'))
+for (const name of ['bash', 'edit', 'write', 'read', 'grep', 'glob', 'read_image', 'tool_call']) {
+  assert.ok(!restrictions.at(-1).allow.includes(name), `Lead must not have ${name}`)
+}
 
 // A stored session on another preset is replaced rather than reused.
 assert.equal(await sessions.ensureLead(), agent)
