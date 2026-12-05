@@ -209,3 +209,25 @@ function harness({ state = { lead: { sessionId: '' }, settings: {}, work: [] }, 
 }
 
 console.log('decoration: ok')
+
+// --- A member's approval policy is applied through the permission service. -------------------
+{
+  const { sessions, store } = harness()
+  const work = { id: 'wrk_a', memberId: 'mem_a', status: 'running', sessionId: 'session-approval' }
+  const applied = []
+  sessions.ctx.get = (name) => (name === 'permissionPresets' ? { set: (session, preset) => applied.push([session.id, preset]) } : undefined)
+  sessions.crew.workForSession = (id) => (id === 'session-approval' ? work : undefined)
+  sessions.crew.member = () => ({ id: 'mem_a', name: 'Scout', approval: 'danger-full-access' })
+  const member = fakeAgent({ id: 'session-approval', preset: 'standard' })
+  sessions.decorate(member)
+  assert.deepEqual(applied, [['session-approval', 'danger-full-access']], 'the member preset is applied')
+  assert.ok(member.tools.own.has('crew_report'))
+  // A member without an override falls back to the default from settings.
+  applied.length = 0
+  sessions.decorated.clear()
+  sessions.crew.member = () => ({ id: 'mem_a', name: 'Scout', approval: '' })
+  sessions.decorate(fakeAgent({ id: 'session-approval', preset: 'standard' }))
+  assert.deepEqual(applied, [['session-approval', 'workspace-write']])
+}
+
+console.log('decoration: ok (approval)')
