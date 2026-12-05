@@ -28,6 +28,11 @@ Crew is a DSH bundle with two halves and no build step.
   a cached agent, so archiving the Lead from the sidebar is enough to get a new one.
 - Decoration keys on the preset as well as the stored id (`isLead`): any session created under
   `dsh-crew-lead` — including one picked from the preset picker — becomes a working Lead.
+- DSH's Web UI re-selects its default preset when a blank Session is opened, which would silently
+  leave the Lead in "standard" mode. Crew subscribes to `agent-preset/selected` through
+  `ctx.inject(['agentPresets'], …)` and re-selects `dsh-crew-lead`; `ensureLead` also selects it.
+  The header keeps its creation-time preset, so the selection is unconditional — selecting the
+  effective preset again appends nothing — and a rejection after the first turn is ignored.
 - The `dsh-crew-lead` preset is declared in this bundle's patch: persona, instructions, time,
   skills and compaction. It has **no shell, no editor and no file access**.
 - On top of that, `decorate` installs `tools.restrict({ allow: LEAD_GLOBAL_TOOLS })` for the Lead.

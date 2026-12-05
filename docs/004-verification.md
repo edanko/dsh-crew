@@ -91,6 +91,13 @@ Reuse now also requires `!archivedSessionIds.includes(id)` and membership in a W
 `sessionIds`; otherwise a new Lead is created and attached. `tests/lead.mjs` covers the archived
 case. `POST /lead` revalidates on every call, so archiving the Lead while the plugin runs is enough.
 
+## Preset mode
+
+Opening a blank Session in the Web UI selects the default preset, so the Lead could come back in
+`standard` mode even with the right header. Crew now re-selects `dsh-crew-lead` on
+`agent-preset/selected` and when the Lead is ensured. `tests/lead.mjs` drives the event and asserts
+the correct `select(agent, 'dsh-crew-lead')` call.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:

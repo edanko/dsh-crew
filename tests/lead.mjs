@@ -48,8 +48,17 @@ function fakeAgent(id, preset) {
   }
 }
 const crew = { state: { work: [] }, workForSession: () => undefined, members: () => [], groups: () => [], member: () => undefined, note: () => '', skill: () => '', group: () => undefined }
+const selected = []
+const handlers = {}
 const ctx = {
+  on: () => () => {},
+  agents: { get: (id) => fakeAgent(id, resolvePreset) },
+  inject(deps, callback) {
+    callback({ on: (name, fn) => { handlers[name] = fn; return () => {} }, get: (name) => ctx.get(name) })
+    return () => {}
+  },
   get(name) {
+    if (name === 'agentPresets') return { select: async (agent, preset) => { selected.push([agent.id, preset]); return preset } }
     if (name === 'workspaceRegistry') {
       return {
         archivedSessionIds: archived,
@@ -125,5 +134,14 @@ const agent3 = await sessions3.ensureLead()
 assert.notEqual(agent3.id, 'session-archived')
 assert.equal(created.length, 1)
 assert.equal(store3.state.lead.sessionId, agent3.id)
+
+// The Web UI re-selects its default preset when a blank Session opens; Crew must put its own back.
+const sessions4 = new Sessions({ ctx, config: { stateDir: '/tmp', leadPreset: PRESET, memberPreset: 'standard', subagentProvider: 'spawn' }, store: fakeStore({ lead: { sessionId: 'session-archived', agentPreset: PRESET }, settings: {}, work: [] }), crew, log: { warn: () => {} } })
+sessions4.storeSettings = () => resolveSettings({})
+sessions4.toolsFactory = () => []
+const stop = sessions4.install()
+handlers['agent-preset/selected']('session-archived', 'standard')
+assert.deepEqual(selected.at(-1), ['session-archived', PRESET])
+stop()
 
 console.log('lead: ok')
