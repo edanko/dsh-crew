@@ -35,6 +35,14 @@ up a newly added bundle. After the restart a **Crew** entry sits in the left sid
    Overview and on the work itself. Answering sends it back to the same member and the work resumes;
    you never have to open the session to answer.
 
+## The panel
+
+Crew renders its own controls rather than importing a Harness Client package — DSH's plugin guidance
+forbids that, because the primitives are not a published module and a throwing import blanks the slot.
+Instead the tab strip, section headers, list rows and buttons copy the host's own management pages,
+the stylesheet uses only host tokens (no literal colour), and every string goes through the Client
+locale service, so the panel follows the interface language and both themes.
+
 ## Settings
 
 All settings live in the panel's **Settings** tab and apply without a restart:

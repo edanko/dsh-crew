@@ -62,6 +62,29 @@ Each member session gets the permission preset from the member, or the default f
 
 `client.js` registers a sidebar entry and a `main` panel. It polls `GET /api/crew/state` every four seconds. Opening a conversation calls `ctx.uiWorkspace.openSession(sessionId)` after refreshing the session catalog; the conversation itself is the native DSH chat.
 
+### Why it is hand-written and still native
+
+Crew renders its own controls instead of importing a Harness Client package, because DSH's plugin
+guidance forbids that: the primitives are not a published module, they change without notice, and a
+throwing import blanks the whole slot entry. The rule is to copy their markup, CSS and behaviour.
+
+So the panel is built from five primitives that mirror the host's management pages:
+
+| Primitive | Copied from |
+|---|---|
+| `Tabs` | Plugins settings section: a labelled `role="tablist"`, 13/20 labels, tertiary until active, a 2px underline, `tabindex=-1` on unselected tabs |
+| `Section` | Plugin Manager: a 14/22 title, a 12/18 count, an optional action |
+| `Row` | Plugin Manager cards: title 14/20, description 13/18 tertiary, a hover surface that reaches 8px past the content |
+| `Button`, `Input`, `Textarea`, `Select` | host measurement and the `--dsw-alias-button-*`, `--dsw-alias-interactive-*` and focus-ring tokens |
+| `Question` | the settings card fill and stroke tokens |
+
+Two rules make it belong rather than merely resemble: the stylesheet references only host tokens —
+no literal colour, and no host value redefined — and every visible string goes through the Client
+locale service (`ctx.locale.register` + `bind`), with `en` and `ru` dictionaries kept in step by a test.
+
+`dsh.client.inject` names the packages whose activation must come first — `dsh-client-locale`, the
+conversation and the workspace — and never loads them as modules.
+
 ## API
 
 | Route | Purpose |

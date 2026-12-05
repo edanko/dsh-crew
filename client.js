@@ -1,13 +1,276 @@
-/** Crew Web panel: a calm board for the lead conversation, the roster, the work and the settings. */
+/**
+ * Crew Web panel.
+ *
+ * The panel follows the host's own UI rules (dsh-doc `references/practices.md`): it renders in a slot as
+ * React, styles with `--dsw-alias-*` / `--dsw-radius-*` / `--dsw-focus-ring-*` tokens only, copies the
+ * host's markup and measurements instead of importing a Client package, and routes every visible string
+ * through the Client locale service. The tab strip, section headers, list rows and buttons mirror the
+ * Plugin Manager and the Plugins settings section, which are the host's management references.
+ */
 window.__ModuleLoader__.load({
   id: '@local/dsh-crew',
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useEffect, useCallback, useMemo } = React
+    const { useState, useEffect, useCallback } = React
 
+    const NS = 'dshCrew'
     const API = '/api/crew'
     const POLL_MS = 4000
+
+    // ------------------------------------------------------------------- copy
+
+    const en = {
+      'app.title': 'Crew',
+      'app.summary': '{need} need you · {working} working · {members} members',
+      'app.summaryQuiet': 'Nothing needs you',
+      'action.openLead': 'Open Lead',
+      'action.refresh': 'Refresh',
+      'action.hire': 'Hire',
+      'action.cancel': 'Cancel',
+      'action.save': 'Save',
+      'action.saving': 'Saving…',
+      'action.saved': 'Saved',
+      'action.done': 'Done',
+      'action.rerun': 'Rerun',
+      'action.stop': 'Stop',
+      'action.send': 'Send',
+      'action.answer': 'Answer',
+      'action.openSession': 'Open session',
+      'action.archive': 'Archive',
+      'action.edit': 'Edit',
+      'action.close': 'Close',
+      'action.remove': 'Remove',
+      'action.add': 'Add',
+      'action.newWork': 'New work',
+      'action.dispatch': 'Dispatch',
+      'action.members': 'Members',
+      'tab.overview': 'Overview',
+      'tab.members': 'Members',
+      'tab.groups': 'Groups',
+      'tab.work': 'Work',
+      'tab.settings': 'Settings',
+      'tabs.label': 'Crew sections',
+      'section.needsYou': 'Needs you',
+      'section.working': 'Working',
+      'section.crew': 'Crew',
+      'section.feed': 'Recent work',
+      'section.settings': 'Settings',
+      'empty.needsYou': 'Nothing needs you.',
+      'empty.working': 'Nothing is working.',
+      'empty.members': 'No members yet. Hire one, or ask the Lead to hire one.',
+      'empty.groups': 'No groups yet. Create one, or give a member a group.',
+      'empty.work': 'No work here.',
+      'empty.feed': 'Nothing in this group yet.',
+      'empty.overview': 'Ask the Lead for something, or dispatch work to a member.',
+      'stage.person/answer': 'Awaiting answer',
+      'stage.person/review': 'Awaiting review',
+      'stage.person/blocked': 'Blocked',
+      'stage.person/failed': 'Failed',
+      'stage.working/queued': 'Queued',
+      'stage.working': 'Working',
+      'stage.ended': 'Ended',
+      'question.waiting': 'Waiting on you',
+      'question.placeholder': 'Your answer…',
+      'field.name': 'Name',
+      'field.nameHint': 'One word is enough.',
+      'field.role': 'Role',
+      'field.group': 'Group',
+      'field.groupHint': 'Optional. Groups organize the roster.',
+      'field.brief': 'Brief',
+      'field.briefHint': 'How this person works. It is the only context they get for a task.',
+      'field.directory': 'Directory',
+      'field.directoryHint': 'Empty uses the isolation setting.',
+      'field.provider': 'Provider',
+      'field.model': 'Model',
+      'field.reasoning': 'Reasoning',
+      'field.approval': 'Approval',
+      'field.inherit': 'Inherit',
+      'field.notes': 'Standing notes',
+      'field.notesHint': 'Injected into this member’s next work.',
+      'field.skills': 'Skills handbook',
+      'field.skillsHint': 'Practices this member follows.',
+      'field.title': 'Title',
+      'field.workBrief': 'Brief',
+      'field.workBriefHint': 'Complete and self-contained.',
+      'field.supplement': 'Add a correction or extra requirement…',
+      'field.newGroup': 'New group',
+      'member.notes': 'Notes and skills',
+      'member.details': 'Model, directory and permissions',
+      'member.archived': 'archived',
+      'members.title': 'Members',
+      'groups.title': 'Groups',
+      'work.title': 'Work',
+      'work.filter.all': 'All',
+      'work.filter.needs': 'Needs you',
+      'work.filter.working': 'Working',
+      'work.filter.ended': 'Ended',
+      'work.supplements': 'Supplements',
+      'form.hireTitle': 'Hire a member',
+      'form.editTitle': 'Edit member',
+      'error.plugin': 'Plugin error — {where} ({age} ago): {message}',
+      'error.load': 'Could not load the panel.',
+      'settings.savebar': 'Unsaved changes',
+      'settings.models': 'Models',
+      'settings.delegation': 'Delegation',
+      'settings.maxParallel': 'Max parallel work',
+      'settings.approvals': 'Approvals',
+      'settings.defaultPolicy': 'Default policy',
+      'settings.isolation': 'Isolation',
+      'settings.mode': 'Mode',
+      'settings.root': 'Root directory',
+      'settings.rootHint': 'Empty means inside the state directory.',
+      'settings.prepare': 'Prepare command',
+      'settings.prepareHint': 'Runs once in an empty member directory, for example: git worktree add "$DSH_CREW_DIR" -b "crew/$DSH_CREW_MEMBER_ID" HEAD',
+      'settings.lead': 'Lead',
+      'settings.persona': 'Persona',
+      'settings.brief': 'Standing brief',
+      'settings.schedule': 'Schedules',
+      'settings.timeZone': 'Time zone',
+      'settings.timeZoneHint': 'IANA name, for example Europe/Moscow',
+      'settings.memory': 'Memory',
+      'settings.notesLimit': 'Notes limit',
+      'settings.skillsLimit': 'Skills limit',
+      'settings.activityLimit': 'Activity records',
+      'settings.language': 'Language',
+      'settings.localeLabel': 'Panel language',
+      'settings.report': 'Reports',
+      'settings.reportStyle': 'Style',
+      'field.rolePlaceholder': 'researcher',
+      'field.groupPlaceholder': 'optional',
+      'age.now': 'now',
+      'age.minutes': '{n}m',
+      'age.hours': '{n}h',
+      'age.days': '{n}d',
+    }
+    const ru = {
+      'app.title': 'Crew',
+      'app.summary': '{need} ждут вас · {working} в работе · {members} участников',
+      'app.summaryQuiet': 'Вас ничего не ждёт',
+      'action.openLead': 'Открыть Лида',
+      'action.refresh': 'Обновить',
+      'action.hire': 'Нанять',
+      'action.cancel': 'Отмена',
+      'action.save': 'Сохранить',
+      'action.saving': 'Сохранение…',
+      'action.saved': 'Сохранено',
+      'action.done': 'Готово',
+      'action.rerun': 'Перезапустить',
+      'action.stop': 'Остановить',
+      'action.send': 'Отправить',
+      'action.answer': 'Ответить',
+      'action.openSession': 'Открыть сессию',
+      'action.archive': 'В архив',
+      'action.edit': 'Изменить',
+      'action.close': 'Закрыть',
+      'action.remove': 'Удалить',
+      'action.add': 'Добавить',
+      'action.newWork': 'Новая работа',
+      'action.dispatch': 'Поручить',
+      'action.members': 'Участники',
+      'tab.overview': 'Обзор',
+      'tab.members': 'Участники',
+      'tab.groups': 'Группы',
+      'tab.work': 'Работа',
+      'tab.settings': 'Настройки',
+      'tabs.label': 'Разделы Crew',
+      'section.needsYou': 'Ждут вас',
+      'section.working': 'В работе',
+      'section.crew': 'Команда',
+      'section.feed': 'Последняя работа',
+      'section.settings': 'Настройки',
+      'empty.needsYou': 'Вас ничего не ждёт.',
+      'empty.working': 'Сейчас ничего не выполняется.',
+      'empty.members': 'Участников пока нет. Наймите одного или попросите Лида.',
+      'empty.groups': 'Групп пока нет. Создайте группу или назначьте её участнику.',
+      'empty.work': 'Здесь нет работы.',
+      'empty.feed': 'В этой группе пока ничего нет.',
+      'empty.overview': 'Попросите Лида о чём-нибудь или поручите работу участнику.',
+      'stage.person/answer': 'Ждёт ответа',
+      'stage.person/review': 'Ждёт проверки',
+      'stage.person/blocked': 'Заблокировано',
+      'stage.person/failed': 'Ошибка',
+      'stage.working/queued': 'В очереди',
+      'stage.working': 'В работе',
+      'stage.ended': 'Завершено',
+      'question.waiting': 'Ждёт вас',
+      'question.placeholder': 'Ваш ответ…',
+      'field.name': 'Имя',
+      'field.nameHint': 'Достаточно одного слова.',
+      'field.role': 'Роль',
+      'field.group': 'Группа',
+      'field.groupHint': 'Необязательно. Группы упорядочивают состав.',
+      'field.brief': 'Бриф',
+      'field.briefHint': 'Как работает этот человек. Это единственный контекст задачи.',
+      'field.directory': 'Каталог',
+      'field.directoryHint': 'Пусто — используется настройка изоляции.',
+      'field.provider': 'Провайдер',
+      'field.model': 'Модель',
+      'field.reasoning': 'Рассуждение',
+      'field.approval': 'Разрешения',
+      'field.inherit': 'Наследовать',
+      'field.notes': 'Постоянные заметки',
+      'field.notesHint': 'Добавляются в следующую работу участника.',
+      'field.skills': 'Справочник навыков',
+      'field.skillsHint': 'Практики, которых придерживается участник.',
+      'field.title': 'Название',
+      'field.workBrief': 'Бриф',
+      'field.workBriefHint': 'Полный и самодостаточный.',
+      'field.supplement': 'Поправка или дополнительное требование…',
+      'field.newGroup': 'Новая группа',
+      'member.notes': 'Заметки и навыки',
+      'member.details': 'Модель, каталог и разрешения',
+      'member.archived': 'в архиве',
+      'members.title': 'Участники',
+      'groups.title': 'Группы',
+      'work.title': 'Работа',
+      'work.filter.all': 'Всё',
+      'work.filter.needs': 'Ждут вас',
+      'work.filter.working': 'В работе',
+      'work.filter.ended': 'Завершено',
+      'work.supplements': 'Дополнения',
+      'form.hireTitle': 'Нанять участника',
+      'form.editTitle': 'Изменить участника',
+      'error.plugin': 'Ошибка плагина — {where} ({age} назад): {message}',
+      'error.load': 'Не удалось загрузить панель.',
+      'settings.savebar': 'Есть несохранённые изменения',
+      'settings.models': 'Модели',
+      'settings.delegation': 'Делегирование',
+      'settings.maxParallel': 'Параллельных задач',
+      'settings.approvals': 'Разрешения',
+      'settings.defaultPolicy': 'Политика по умолчанию',
+      'settings.isolation': 'Изоляция',
+      'settings.mode': 'Режим',
+      'settings.root': 'Корневой каталог',
+      'settings.rootHint': 'Пусто — внутри каталога состояния.',
+      'settings.prepare': 'Команда подготовки',
+      'settings.prepareHint': 'Выполняется один раз в пустом каталоге участника, например: git worktree add "$DSH_CREW_DIR" -b "crew/$DSH_CREW_MEMBER_ID" HEAD',
+      'settings.lead': 'Лид',
+      'settings.persona': 'Персона',
+      'settings.brief': 'Постоянный бриф',
+      'settings.schedule': 'Расписания',
+      'settings.timeZone': 'Часовой пояс',
+      'settings.timeZoneHint': 'Имя IANA, например Europe/Moscow',
+      'settings.memory': 'Память',
+      'settings.notesLimit': 'Лимит заметок',
+      'settings.skillsLimit': 'Лимит навыков',
+      'settings.activityLimit': 'Записей активности',
+      'settings.language': 'Язык',
+      'settings.localeLabel': 'Язык панели',
+      'settings.report': 'Отчёты',
+      'settings.reportStyle': 'Стиль',
+      'field.rolePlaceholder': 'researcher',
+      'field.groupPlaceholder': 'необязательно',
+      'age.now': 'сейчас',
+      'age.minutes': '{n} мин',
+      'age.hours': '{n} ч',
+      'age.days': '{n} д',
+    }
+
+    const fill = (template, vars) =>
+      vars ? String(template).replace(/\{(\w+)\}/g, (match, key) => (vars[key] ?? match)) : String(template)
+    /** Replaced in `apply` with the locale service binding; the dictionary is the fallback. */
+    let t = (key, vars) => fill(en[key] ?? key, vars)
 
     // ------------------------------------------------------------------ utils
 
@@ -31,49 +294,109 @@ window.__ModuleLoader__.load({
     function when(ts) {
       if (!ts) return ''
       const diff = Date.now() - ts
-      if (diff < 60_000) return 'now'
-      if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m`
-      if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h`
-      return `${Math.floor(diff / 86_400_000)}d`
+      if (diff < 60_000) return t('age.now')
+      if (diff < 3_600_000) return t('age.minutes', { n: Math.floor(diff / 60_000) })
+      if (diff < 86_400_000) return t('age.hours', { n: Math.floor(diff / 3_600_000) })
+      return t('age.days', { n: Math.floor(diff / 86_400_000) })
     }
 
-    // One tone per stage, so every view colours the same state the same way.
-    const STAGE_TONE = {
+    /** One tone per stage, so every view colours the same state the same way. */
+    const TONE = {
       'person/answer': 'warn',
       'person/review': 'warn',
-      'person/blocked': 'err',
-      'person/failed': 'err',
-      'working/queued': 'idle',
-      working: 'run',
-      ended: 'idle',
+      'person/blocked': 'error',
+      'person/failed': 'error',
+      'working/queued': 'quiet',
+      working: 'business',
+      ended: 'quiet',
+    }
+    const isPerson = (work) => typeof work?.stage === 'string' && work.stage.startsWith('person/')
+    const stageText = (work) => t(`stage.${work?.stage ?? 'ended'}`)
+
+    // ------------------------------------------------------------- primitives
+    // Copied from the host's management pages: same measurements, same tokens, host classes renamed.
+
+    function Button({ children, onClick, variant = 'ghost', disabled, type = 'button', title }) {
+      return h('button', { className: 'cr-btn', 'data-variant': variant, onClick, disabled: disabled || undefined, title, type }, children)
     }
 
-    const needsPerson = (work) => typeof work?.stage === 'string' && work.stage.startsWith('person/')
-    const stageLabel = (work) => work?.stageLabel || work?.stage || work?.status || ''
+    function Tag({ tone, children }) {
+      return h('span', { className: 'cr-tag', ...(tone ? { 'data-tone': tone } : {}) }, children)
+    }
 
-    // ------------------------------------------------------------------- atoms
-
-    function Btn({ children, onClick, tone, disabled, title }) {
+    function Section({ title, count, action, children }) {
       return h(
-        'button',
-        {
-          className: `crew-btn${tone ? ` crew-btn--${tone}` : ''}`,
-          onClick,
-          disabled: disabled || undefined,
-          title,
-          type: 'button',
-        },
+        'section',
+        { className: 'cr-section' },
+        h(
+          'header',
+          { className: 'cr-section-head' },
+          h('h2', { className: 'cr-section-title' }, title),
+          count !== undefined && count !== null ? h('span', { className: 'cr-section-count' }, count) : null,
+          action ? h('div', { className: 'cr-section-action' }, action) : null,
+        ),
         children,
       )
     }
 
-    /** The stage a piece of work is in, said the same way everywhere. */
-    function Badge({ work, stage }) {
-      const value = stage || work?.stage || 'ended'
-      return h('span', { className: `crew-badge crew-badge--${STAGE_TONE[value] || 'idle'}` }, stage ? value : stageLabel(work))
+    function Hint({ children }) {
+      return h('p', { className: 'cr-hint' }, children)
     }
 
-    /** The one question a piece of work waits on, with the box that answers it. */
+    function Empty({ children }) {
+      return h('p', { className: 'cr-empty' }, children)
+    }
+
+    /** A management list row: hover surface, title and one-line description, trailing controls. */
+    function Row({ title, description, end, onClick, active, children }) {
+      const content = [
+        h('div', { className: 'cr-row-main', key: 'main' },
+          h('div', { className: 'cr-row-title' }, title),
+          description ? h('div', { className: 'cr-row-desc' }, description) : null,
+          children || null),
+        end ? h('div', { className: 'cr-row-end', key: 'end' }, end) : null,
+      ]
+      if (!onClick) return h('div', { className: 'cr-row', 'data-active': active ? 'true' : undefined }, content)
+      return h(
+        'button',
+        { className: 'cr-row', type: 'button', 'data-clickable': 'true', 'data-active': active ? 'true' : undefined, onClick },
+        content,
+      )
+    }
+
+    function Field({ label, hint, children }) {
+      return h('label', { className: 'cr-field' },
+        h('span', { className: 'cr-field-label' }, label),
+        children,
+        hint ? h('span', { className: 'cr-field-hint' }, hint) : null)
+    }
+
+    const Input = (props) => h('input', { className: 'cr-input', ...props })
+    const Area = (props) => h('textarea', { className: 'cr-textarea', rows: 3, ...props })
+    const Select = (props) => h('select', { className: 'cr-input', ...props })
+
+    function Skeleton() {
+      return h('div', { className: 'cr-skeleton', 'aria-hidden': 'true' })
+    }
+
+    /** The host's tab strip: 13/20 labels, tertiary until active, a 2px underline on the active tab. */
+    function Tabs({ items, value, onChange }) {
+      return h('div', { className: 'cr-tabs', role: 'tablist', 'aria-label': t('tabs.label') }, items.map(([id, label, dot]) =>
+        h('button', {
+          key: id,
+          type: 'button',
+          role: 'tab',
+          className: 'cr-tab',
+          'data-active': value === id ? 'true' : undefined,
+          'aria-selected': value === id,
+          tabIndex: value === id ? 0 : -1,
+          onClick: () => onChange(id),
+        }, label, dot ? h('span', { className: 'cr-tab-dot', 'aria-hidden': 'true' }) : null)))
+    }
+
+    // ------------------------------------------------------------------ views
+
+    /** The one question a piece of work waits on, with the control that answers it. */
     function Question({ work, act, onError }) {
       const [answer, setAnswer] = useState('')
       const question = work?.attention?.question
@@ -87,42 +410,67 @@ window.__ModuleLoader__.load({
           onError?.(error)
         }
       }
-      return h('div', { className: 'crew-question' },
-        h('div', { className: 'crew-question-text' }, question),
-        h('div', { className: 'crew-row' },
+      return h('div', { className: 'cr-question' },
+        h('div', { className: 'cr-question-head' }, h(Tag, { tone: 'warn' }, t('question.waiting'))),
+        h('p', { className: 'cr-question-text' }, question),
+        h('div', { className: 'cr-inline' },
           h(Input, {
             value: answer,
+            placeholder: t('question.placeholder'),
             onChange: (event) => setAnswer(event.target.value),
-            placeholder: 'Your answer…',
             onKeyDown: (event) => {
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault()
-                submit()
+                void submit()
               }
             },
           }),
-          h(Btn, { tone: 'primary', disabled: !answer.trim(), onClick: submit }, 'Answer'),
-        ),
-      )
+          h(Button, { variant: 'primary', disabled: !answer.trim(), onClick: submit }, t('action.answer')),
+        ))
     }
 
-    function Field({ label, hint, children }) {
-      return h('label', { className: 'crew-field' }, h('span', { className: 'crew-field-label' }, label), children, hint ? h('span', { className: 'crew-hint' }, hint) : null)
+    /** One work item: title, who and when, its stage, and the actions a person can take on it. */
+    function WorkRow({ work, memberName, act, openSession }) {
+      const actions = [
+        work.sessionId ? h(Button, { key: 'open', onClick: () => openSession(work.sessionId) }, t('action.openSession')) : null,
+        isPerson(work) ? h(Button, { key: 'done', onClick: () => act('/work', { action: 'settle', id: work.id, status: 'done' }) }, t('action.done')) : null,
+        h(Button, { key: 'rerun', onClick: () => act('/work', { action: 'rerun', id: work.id }) }, t('action.rerun')),
+        h(Button, { key: 'stop', variant: 'danger', onClick: () => act('/work', { action: 'stop', id: work.id }) }, t('action.stop')),
+      ].filter(Boolean)
+      return h(Row, {
+        title: work.title,
+        description: [memberName, when(work.updatedAt)].filter(Boolean).join(' · '),
+        end: h('div', { className: 'cr-inline' }, h(Tag, { tone: TONE[work.stage] || 'quiet' }, stageText(work))),
+      },
+        h(Question, { work, act, onError: () => undefined }),
+        work.report ? h('p', { className: 'cr-row-prose' }, work.report) : null,
+        h('div', { className: 'cr-row-actions' }, actions))
     }
 
-    function Input(props) {
-      return h('input', { className: 'crew-input', ...props })
+    function Overview({ data, act, openSession }) {
+      const memberName = (id) => data.members.find((m) => m.id === id)?.name || '—'
+      const needs = data.work.filter(isPerson)
+      const working = data.work.filter((w) => w.stage === 'working' || w.stage === 'working/queued')
+      return h('div', { className: 'cr-stack' },
+        h(Section, { title: t('section.needsYou'), count: needs.length },
+          needs.length
+            ? needs.map((work) => h(WorkRow, { key: work.id, work, memberName: memberName(work.memberId), act, openSession }))
+            : h(Empty, null, t('empty.needsYou'))),
+        h(Section, { title: t('section.working'), count: working.length },
+          working.length
+            ? working.map((work) => h(Row, {
+                key: work.id,
+                title: work.title,
+                description: memberName(work.memberId),
+                end: h(Tag, { tone: TONE[work.stage] || 'quiet' }, stageText(work)),
+              }))
+            : h(Empty, null, t('empty.working'))),
+        h(Section, { title: t('section.crew'), count: data.counts.members },
+          data.members.length
+            ? h('div', { className: 'cr-chips' }, data.members.map((m) =>
+                h(Tag, { key: m.id }, m.groupName ? `${m.name} · ${m.groupName}` : m.name)))
+            : h(Empty, null, t('empty.members'))))
     }
-
-    function Area(props) {
-      return h('textarea', { className: 'crew-area', rows: 3, ...props })
-    }
-
-    function Skeleton() {
-      return h('div', { className: 'crew-empty' }, 'Loading…')
-    }
-
-    // ------------------------------------------------------------- membership
 
     function MemberForm({ initial, groups, onSave, onCancel, busy }) {
       const [form, setForm] = useState(() => ({
@@ -137,374 +485,280 @@ window.__ModuleLoader__.load({
         cwd: initial?.cwd || '',
       }))
       const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }))
-      return h(
-        'div',
-        { className: 'crew-card' },
-        h('div', { className: 'crew-grid' },
-          h(Field, { label: 'Name', hint: 'One word is enough.' }, h(Input, { value: form.name, onChange: set('name'), autoFocus: !initial })),
-          h(Field, { label: 'Role' }, h(Input, { value: form.role, onChange: set('role'), placeholder: 'researcher' })),
-          h(Field, { label: 'Group', hint: groups.map((g) => g.name).join(', ') || 'No groups yet' }, h(Input, { value: form.group, onChange: set('group'), placeholder: 'optional' })),
-        ),
-        h(Field, { label: 'Brief', hint: 'How this person works; it is the only context they get for a task.' }, h(Area, { value: form.brief, onChange: set('brief'), rows: 5 })),
-        h('details', { className: 'crew-details' },
-          h('summary', null, 'Model, directory and permissions'),
-          h('div', { className: 'crew-grid' },
-            h(Field, { label: 'Directory', hint: 'Empty uses the isolation setting.' }, h(Input, { value: form.cwd || '', onChange: set('cwd'), placeholder: 'empty = isolated' })),
-            h(Field, { label: 'Provider' }, h(Input, { value: form.provider, onChange: set('provider'), placeholder: 'inherit' })),
-            h(Field, { label: 'Model' }, h(Input, { value: form.model, onChange: set('model'), placeholder: 'inherit' })),
-            h(Field, { label: 'Reasoning' }, h(Input, { value: form.reasoningEffort, onChange: set('reasoningEffort'), placeholder: 'inherit' })),
-            h(Field, { label: 'Approval' }, h('select', { className: 'crew-input', value: form.approval, onChange: set('approval') },
-              h('option', { value: '' }, 'inherit'),
-              h('option', { value: 'read-only' }, 'read-only'),
-              h('option', { value: 'workspace-write' }, 'workspace-write'),
-              h('option', { value: 'danger-full-access' }, 'danger-full-access'),
-            )),
-          ),
-        ),
-        h('div', { className: 'crew-row crew-row--end' },
-          h(Btn, { onClick: onCancel }, 'Cancel'),
-          h(Btn, { tone: 'primary', disabled: busy || !form.name.trim(), onClick: () => onSave(form) }, busy ? 'Saving…' : initial ? 'Save member' : 'Hire member'),
-        ),
-      )
-    }
-
-    function MemberDetail({ member, groups, onSave, onArchive, onOpen, onError }) {
-      const [editing, setEditing] = useState(false)
-      return h(
-        'div',
-        { className: 'crew-stack' },
-        h('div', { className: 'crew-row crew-row--between' },
-          h('div', null,
-            h('div', { className: 'crew-title' }, member.name, member.archived ? h('span', { className: 'crew-muted' }, ' · archived') : null),
-            h('div', { className: 'crew-muted' }, `${member.role}${member.groupName ? ` · ${member.groupName}` : ''}`),
-          ),
-          h('div', { className: 'crew-row' },
-            h(Btn, { onClick: () => onOpen(member) }, 'Open conversation'),
-            h(Btn, { onClick: () => setEditing((v) => !v) }, editing ? 'Close' : 'Edit'),
-          ),
-        ),
-        member.brief ? h('p', { className: 'crew-prose' }, member.brief) : null,
-        editing
-          ? h(MemberForm, {
-              initial: member,
-              groups,
-              busy: false,
-              onCancel: () => setEditing(false),
-              onSave: async (form) => {
-                try {
-                  await onSave(member.id, form)
-                  setEditing(false)
-                } catch (error) {
-                  onError(error)
-                }
-              },
-            })
-          : null,
-        h(MemberNotes, { member, onError }),
-        h('div', { className: 'crew-row crew-row--end' },
-          h(Btn, { tone: 'danger', onClick: () => onArchive(member) }, 'Archive'),
-        ),
-      )
+      return h('div', { className: 'cr-form' },
+        h(Field, { label: t('field.name'), hint: t('field.nameHint') },
+          h(Input, { value: form.name, onChange: set('name'), autoFocus: !initial })),
+        h(Field, { label: t('field.role') }, h(Input, { value: form.role, onChange: set('role'), placeholder: t('field.rolePlaceholder') })),
+        h(Field, { label: t('field.group'), hint: t('field.groupHint') },
+          h(Input, { value: form.group, onChange: set('group'), placeholder: groups.map((g) => g.name).join(', ') })),
+        h(Field, { label: t('field.brief'), hint: t('field.briefHint') },
+          h(Area, { value: form.brief, onChange: set('brief'), rows: 5 })),
+        h('details', { className: 'cr-details' },
+          h('summary', null, t('member.details')),
+          h('div', { className: 'cr-form-grid' },
+            h(Field, { label: t('field.directory'), hint: t('field.directoryHint') },
+              h(Input, { value: form.cwd, onChange: set('cwd') })),
+            h(Field, { label: t('field.provider') }, h(Input, { value: form.provider, onChange: set('provider'), placeholder: t('field.inherit') })),
+            h(Field, { label: t('field.model') }, h(Input, { value: form.model, onChange: set('model'), placeholder: t('field.inherit') })),
+            h(Field, { label: t('field.reasoning') }, h(Input, { value: form.reasoningEffort, onChange: set('reasoningEffort'), placeholder: t('field.inherit') })),
+            h(Field, { label: t('field.approval') },
+              h(Select, { value: form.approval, onChange: set('approval') },
+                h('option', { value: '' }, t('field.inherit')),
+                h('option', { value: 'read-only' }, 'read-only'),
+                h('option', { value: 'workspace-write' }, 'workspace-write'),
+                h('option', { value: 'danger-full-access' }, 'danger-full-access'))))),
+        h('div', { className: 'cr-form-actions' },
+          h(Button, { onClick: onCancel }, t('action.cancel')),
+          h(Button, { variant: 'primary', disabled: busy || !form.name.trim(), onClick: () => onSave(form) },
+            initial ? t('action.save') : t('action.hire'))))
     }
 
     function MemberNotes({ member, onError }) {
       const [notes, setNotes] = useState(member.note || '')
       const [skills, setSkills] = useState(member.skill || '')
-      const [saved, setSaved] = useState('')
+      const [saved, setSaved] = useState(false)
       useEffect(() => {
         setNotes(member.note || '')
         setSkills(member.skill || '')
+        setSaved(false)
       }, [member.id, member.note, member.skill])
       const save = async () => {
         try {
           await request('/note', { method: 'POST', body: { id: member.id, notes, skills } })
-          setSaved('Saved')
-          setTimeout(() => setSaved(''), 1500)
+          setSaved(true)
         } catch (error) {
           onError(error)
         }
       }
-      return h('details', { className: 'crew-details' },
-        h('summary', null, 'Notes and skills'),
-        h(Field, { label: 'Standing notes', hint: 'Injected into this member’s next work.' }, h(Area, { value: notes, onChange: (e) => setNotes(e.target.value), rows: 4 })),
-        h(Field, { label: 'Skills handbook', hint: 'Practices this member follows.' }, h(Area, { value: skills, onChange: (e) => setSkills(e.target.value), rows: 4 })),
-        h('div', { className: 'crew-row crew-row--end' }, saved ? h('span', { className: 'crew-muted' }, saved) : null, h(Btn, { onClick: save }, 'Save notes')),
-      )
+      return h('details', { className: 'cr-details' },
+        h('summary', null, t('member.notes')),
+        h(Field, { label: t('field.notes'), hint: t('field.notesHint') }, h(Area, { value: notes, onChange: (e) => setNotes(e.target.value), rows: 4 })),
+        h(Field, { label: t('field.skills'), hint: t('field.skillsHint') }, h(Area, { value: skills, onChange: (e) => setSkills(e.target.value), rows: 4 })),
+        h('div', { className: 'cr-form-actions' },
+          saved ? h('span', { className: 'cr-hint' }, t('action.saved')) : null,
+          h(Button, { onClick: save }, t('action.save'))))
     }
 
-    // ------------------------------------------------------------------ views
-
-    function Overview({ data, act, openSession }) {
-      const needs = data.work.filter(needsPerson)
-      const active = data.work.filter((w) => w.stage === 'working' || w.stage === 'working/queued')
-      const memberName = (id) => data.members.find((m) => m.id === id)?.name || 'former member'
-      return h('div', { className: 'crew-stack' },
-        data.debug?.lastError
-          ? h('div', { className: 'crew-error' }, `Plugin error — ${data.debug.lastError.where}${data.debug.lastError.at ? ` (${when(data.debug.lastError.at)} ago)` : ''}: ${data.debug.lastError.message}`)
-          : null,
-        h('section', { className: 'crew-section' },
-          h('h2', { className: 'crew-h2' }, 'Needs you', needs.length ? h('span', { className: 'crew-muted' }, ` · ${needs.length}`) : null),
-          needs.length
-            ? needs.map((work) => h('article', { key: work.id, className: 'crew-card' },
-                h('div', { className: 'crew-row crew-row--between' },
-                  h('div', null,
-                    h('div', { className: 'crew-title' }, work.title),
-                    h('div', { className: 'crew-muted' }, `${memberName(work.memberId)} · ${when(work.updatedAt)}`),
-                  ),
-                  h(Badge, { work }),
-                ),
-                h(Question, { work, act }),
-                work.report ? h('p', { className: 'crew-prose crew-clamp' }, work.report) : null,
-                h('div', { className: 'crew-row crew-row--end' },
-                  h(Btn, { onClick: () => openSession(work.sessionId) }, 'Open session'),
-                  h(Btn, { onClick: () => act('/work', { action: 'settle', id: work.id, status: 'done' }) }, 'Done'),
-                  h(Btn, { onClick: () => act('/work', { action: 'rerun', id: work.id }) }, 'Rerun'),
-                  h(Btn, { tone: 'danger', onClick: () => act('/work', { action: 'stop', id: work.id }) }, 'Stop'),
-                ),
-              ))
-            : h('p', { className: 'crew-muted' }, 'Nothing needs you. Open the Lead to ask for something.'),
-        ),
-        h('section', { className: 'crew-section' },
-          h('h2', { className: 'crew-h2' }, 'Running', active.length ? h('span', { className: 'crew-muted' }, ` · ${active.length}`) : null),
-          active.length
-            ? active.map((work) => h('div', { key: work.id, className: 'crew-line' },
-                h('span', { className: 'crew-line-main' }, work.title),
-                h(Badge, { work }),
-                h('span', { className: 'crew-muted' }, memberName(work.memberId)),
-              ))
-            : h('p', { className: 'crew-muted' }, 'Nothing is running.'),
-        ),
-        h('section', { className: 'crew-section' },
-          h('h2', { className: 'crew-h2' }, 'Crew'),
-          h('p', { className: 'crew-muted' }, `${data.counts.members} member${data.counts.members === 1 ? '' : 's'} · ${data.counts.groups} group${data.counts.groups === 1 ? '' : 's'}`),
-          data.members.length ? h('div', { className: 'crew-chiplist' }, data.members.map((m) => h('span', { key: m.id, className: 'crew-chip' }, m.name, m.groupName ? ` · ${m.groupName}` : ''))) : null,
-        ),
-      )
-    }
-
-    function Members({ data, act, openSession, refresh, onError }) {
+    function Members({ data, act, openSession, onError }) {
       const [hiring, setHiring] = useState(false)
+      const [editing, setEditing] = useState(false)
       const [selectedId, setSelectedId] = useState('')
-      const selected = data.members.find((m) => m.id === selectedId) || data.members[0]
+      const members = data.members.filter((m) => !m.archived)
+      const selected = members.find((m) => m.id === selectedId) || members[0]
       const save = async (id, form) => {
-        try {
-          if (id) await act('/member', { action: 'update', id, ...form })
-          else await act('/member', { action: 'add', ...form })
-          setHiring(false)
-        } catch {
-          /* the panel reports it */
-        }
+        if (id) await act('/member', { action: 'update', id, ...form })
+        else await act('/member', { action: 'add', ...form })
+        setHiring(false)
+        setEditing(false)
       }
-      return h('div', { className: 'crew-split' },
-        h('aside', { className: 'crew-list' },
-          h('div', { className: 'crew-row crew-row--between' },
-            h('strong', null, 'Members'),
-            h(Btn, { onClick: () => setHiring((v) => !v) }, hiring ? 'Close' : 'Hire'),
-          ),
-          data.members.filter((m) => !m.archived).map((m) => h('button', {
-            key: m.id,
-            type: 'button',
-            className: `crew-listrow${selected?.id === m.id ? ' is-on' : ''}`,
-            onClick: () => { setSelectedId(m.id); setHiring(false) },
-          },
-            h('span', { className: 'crew-listrow-name' }, m.name),
-            h('span', { className: 'crew-muted' }, m.role),
-          )),
-        ),
-        h('div', { className: 'crew-detail' },
-          hiring
-            ? h(MemberForm, { groups: data.groups, busy: false, onCancel: () => setHiring(false), onSave: (form) => save('', form) })
-            : selected
-              ? h(MemberDetail, {
-                  member: selected,
-                  groups: data.groups,
-                  onOpen: (m) => openSession(m.sessionId),
-                  onSave: (id, form) => save(id, form),
-                  onError,
-                  onArchive: async (m) => {
-                    try {
-                      await act('/member', { action: 'archive', id: m.id })
-                    } catch (error) {
-                      onError(error)
-                    }
-                  },
-                })
-              : h('p', { className: 'crew-muted' }, 'No members yet. Hire one, or ask the Lead to hire one for you.'),
-        ),
-      )
+      if (hiring) {
+        return h('div', { className: 'cr-stack' },
+          h(Section, { title: t('form.hireTitle') },
+            h(MemberForm, { groups: data.groups, busy: false, onCancel: () => setHiring(false), onSave: (form) => save('', form) })))
+      }
+      return h('div', { className: 'cr-stack' },
+        h(Section, {
+          title: t('members.title'),
+          count: members.length,
+          action: h(Button, { variant: 'primary', onClick: () => { setHiring(true); setEditing(false) } }, t('action.hire')),
+        },
+          members.length
+            ? members.map((m) => h(Row, {
+                key: m.id,
+                title: m.name,
+                description: m.role,
+                active: selected?.id === m.id,
+                onClick: () => { setSelectedId(m.id); setEditing(false) },
+                end: m.groupName ? h(Tag, null, m.groupName) : null,
+              }))
+            : h(Empty, null, t('empty.members'))),
+        selected
+          ? h(Section, {
+              title: selected.name,
+              action: h('div', { className: 'cr-inline' },
+                selected.sessionId ? h(Button, { onClick: () => openSession(selected.sessionId) }, t('action.openSession')) : null,
+                h(Button, { onClick: () => setEditing((v) => !v) }, editing ? t('action.close') : t('action.edit'))),
+            },
+              editing
+                ? h(MemberForm, {
+                    initial: selected,
+                    groups: data.groups,
+                    busy: false,
+                    onCancel: () => setEditing(false),
+                    onSave: (form) => save(selected.id, form),
+                  })
+                : h('div', { className: 'cr-stack' },
+                    selected.brief ? h('p', { className: 'cr-prose' }, selected.brief) : null,
+                    h(MemberNotes, { member: selected, onError }),
+                    h('div', { className: 'cr-form-actions' },
+                      h(Button, {
+                        variant: 'danger',
+                        onClick: async () => {
+                          try {
+                            await act('/member', { action: 'archive', id: selected.id })
+                          } catch (error) {
+                            onError(error)
+                          }
+                        },
+                      }, t('action.archive')))))
+          : null)
     }
 
-    function Groups({ data, act, openSession, onError }) {
+    function Groups({ data, act, openSession }) {
       const [selectedId, setSelectedId] = useState('')
       const [name, setName] = useState('')
       const group = data.groups.find((g) => g.id === selectedId) || data.groups[0]
       const members = group ? data.members.filter((m) => m.groupId === group.id) : []
-      const feed = group ? data.work.filter((w) => w.groupId === group.id).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 50) : []
+      const feed = group ? data.work.filter((w) => w.groupId === group.id) : []
       const add = async () => {
         if (!name.trim()) return
-        try {
-          await act('/group', { action: 'add', name })
-          setName('')
-        } catch {
-          /* the panel reports it */
-        }
+        await act('/group', { action: 'add', name })
+        setName('')
       }
-      return h('div', { className: 'crew-split' },
-        h('aside', { className: 'crew-list' },
-          h('strong', null, 'Groups'),
-          data.groups.map((g) => h('button', {
-            key: g.id,
-            type: 'button',
-            className: `crew-listrow${group?.id === g.id ? ' is-on' : ''}`,
-            onClick: () => setSelectedId(g.id),
-          }, h('span', { className: 'crew-listrow-name' }, g.name), h('span', { className: 'crew-muted' }, g.brief || ' '))),
-          h('div', { className: 'crew-row' },
-            h(Input, { value: name, onChange: (e) => setName(e.target.value), placeholder: 'New group' }),
-            h(Btn, { onClick: add, disabled: !name.trim() }, 'Add'),
-          ),
-        ),
-        h('div', { className: 'crew-detail' },
-          group
-            ? h(React.Fragment, null,
-                h('div', { className: 'crew-row crew-row--between' },
-                  h('div', null, h('div', { className: 'crew-title' }, group.name), h('div', { className: 'crew-muted' }, `${members.length} member${members.length === 1 ? '' : 's'}`)),
-                  h(Btn, { tone: 'danger', onClick: () => act('/group', { action: 'remove', id: group.id }) }, 'Remove'),
-                ),
-                group.brief ? h('p', { className: 'crew-prose' }, group.brief) : null,
-                h('div', { className: 'crew-chiplist' }, members.map((m) => h('span', { key: m.id, className: 'crew-chip' }, m.name))),
-                h('h3', { className: 'crew-h3' }, 'Merged feed'),
-                feed.length
-                  ? feed.map((w) => h('article', { key: w.id, className: 'crew-card' },
-                      h('div', { className: 'crew-row crew-row--between' },
-                        h('div', null, h('div', { className: 'crew-title' }, w.title), h('div', { className: 'crew-muted' }, `${data.members.find((m) => m.id === w.memberId)?.name || 'former member'} · ${when(w.updatedAt)}`)),
-                        h(Badge, { work: w }),
-                      ),
-                      w.report ? h('p', { className: 'crew-prose crew-clamp' }, w.report) : null,
-                      h('div', { className: 'crew-row crew-row--end' }, h(Btn, { onClick: () => openSession(w.sessionId) }, 'Open session')),
-                    ))
-                  : h('p', { className: 'crew-muted' }, 'Nothing in this group yet.'),
-              )
-            : h('p', { className: 'crew-muted' }, 'No groups yet. Create one, or give a member a group when you hire or edit it.'),
-        ),
-      )
+      return h('div', { className: 'cr-stack' },
+        h(Section, { title: t('groups.title'), count: data.groups.length },
+          data.groups.length
+            ? data.groups.map((g) => h(Row, {
+                key: g.id,
+                title: g.name,
+                description: g.brief,
+                active: group?.id === g.id,
+                onClick: () => setSelectedId(g.id),
+              }))
+            : h(Empty, null, t('empty.groups')),
+          h('div', { className: 'cr-inline cr-inline-end' },
+            h(Input, { value: name, placeholder: t('field.newGroup'), onChange: (e) => setName(e.target.value) }),
+            h(Button, { disabled: !name.trim(), onClick: add }, t('action.add')))),
+        group
+          ? h(Section, {
+              title: group.name,
+              count: members.length,
+              action: h(Button, { variant: 'danger', onClick: () => act('/group', { action: 'remove', id: group.id }) }, t('action.remove')),
+            },
+              group.brief ? h('p', { className: 'cr-prose' }, group.brief) : null,
+              members.length ? h('div', { className: 'cr-chips' }, members.map((m) => h(Tag, { key: m.id }, m.name))) : null,
+              feed.length
+                ? feed.map((w) => h(WorkRow, { key: w.id, work: w, memberName: data.members.find((m) => m.id === w.memberId)?.name || '—', act, openSession }))
+                : h(Empty, null, t('empty.feed')))
+          : null)
     }
 
     function NewWork({ data, act, onClose }) {
       const [memberId, setMemberId] = useState(data.members.filter((m) => !m.archived)[0]?.id || '')
       const [title, setTitle] = useState('')
       const [brief, setBrief] = useState('')
-      const submit = async () => {
-        try {
-          await act('/work', { action: 'dispatch', memberId, title, brief })
-          onClose()
-        } catch {
-          /* the panel reports it */
-        }
-      }
-      return h('div', { className: 'crew-card' },
-        h(Field, { label: 'Member' }, h('select', { className: 'crew-input', value: memberId, onChange: (e) => setMemberId(e.target.value) },
-          data.members.filter((m) => !m.archived).map((m) => h('option', { key: m.id, value: m.id }, m.name)),
-        )),
-        h(Field, { label: 'Title' }, h(Input, { value: title, onChange: (e) => setTitle(e.target.value), placeholder: 'optional' })),
-        h(Field, { label: 'Brief', hint: 'Complete and self-contained.' }, h(Area, { value: brief, onChange: (e) => setBrief(e.target.value), rows: 6 })),
-        h('div', { className: 'crew-row crew-row--end' },
-          h(Btn, { onClick: onClose }, 'Cancel'),
-          h(Btn, { tone: 'primary', disabled: !memberId || !brief.trim(), onClick: submit }, 'Dispatch'),
-        ),
-      )
+      return h('div', { className: 'cr-form' },
+        h(Field, { label: t('action.members') },
+          h(Select, { value: memberId, onChange: (e) => setMemberId(e.target.value) },
+            data.members.filter((m) => !m.archived).map((m) => h('option', { key: m.id, value: m.id }, m.name)))),
+        h(Field, { label: t('field.title') }, h(Input, { value: title, onChange: (e) => setTitle(e.target.value) })),
+        h(Field, { label: t('field.workBrief'), hint: t('field.workBriefHint') },
+          h(Area, { value: brief, onChange: (e) => setBrief(e.target.value), rows: 6 })),
+        h('div', { className: 'cr-form-actions' },
+          h(Button, { onClick: onClose }, t('action.cancel')),
+          h(Button, {
+            variant: 'primary',
+            disabled: !memberId || !brief.trim(),
+            onClick: async () => {
+              await act('/work', { action: 'dispatch', memberId, title, brief })
+              onClose()
+            },
+          }, t('action.dispatch'))))
     }
 
-    function Work({ data, act, openSession, onError }) {
-      const [creating, setCreating] = useState(false)
-      const [selectedId, setSelectedId] = useState('')
-      const [filter, setFilter] = useState('all')
-      const memberName = (id) => data.members.find((m) => m.id === id)?.name || 'former member'
-      const work = data.work.filter((w) => filter === 'all' || (filter === 'needs' ? needsPerson(w) : w.stage === filter))
-      const selected = data.work.find((w) => w.id === selectedId)
-      return h('div', { className: 'crew-stack' },
-        h('div', { className: 'crew-row crew-row--between' },
-          h('div', { className: 'crew-row crew-chips' }, ['all', 'needs', 'working', 'ended'].map((f) =>
-            h('button', { key: f, type: 'button', className: `crew-chipbtn${filter === f ? ' is-on' : ''}`, onClick: () => setFilter(f) }, f),
-          )),
-          h(Btn, { onClick: () => setCreating((v) => !v) }, creating ? 'Close' : 'New work'),
-        ),
-        creating ? h(NewWork, { data, act, onClose: () => setCreating(false) }) : null,
-        h('div', { className: 'crew-worklist' },
-          work.length
-            ? work.map((w) => h('button', {
-                key: w.id,
-                type: 'button',
-                className: `crew-workrow${selectedId === w.id ? ' is-on' : ''}`,
-                onClick: () => setSelectedId(w.id),
-              },
-                h('span', { className: 'crew-workrow-main' }, h('span', { className: 'crew-title' }, w.title), h('span', { className: 'crew-muted' }, `${memberName(w.memberId)} · ${when(w.updatedAt)}`)),
-                h(Badge, { work: w }),
-              ))
-            : h('p', { className: 'crew-muted' }, 'No work here.'),
-        ),
-        selected
-          ? h('article', { className: 'crew-card' },
-              h('div', { className: 'crew-row crew-row--between' },
-                h('div', null, h('div', { className: 'crew-title' }, selected.title), h('div', { className: 'crew-muted' }, `${memberName(selected.memberId)} · ${when(selected.updatedAt)}`)),
-                h(Badge, { work: selected }),
-              ),
-              h(Question, { work: selected, act, onError }),
-              h('p', { className: 'crew-prose' }, selected.brief),
-              selected.report ? h('p', { className: 'crew-prose crew-report' }, selected.report) : null,
-              selected.supplements?.length ? h('details', { className: 'crew-details' },
-                h('summary', null, `Supplements (${selected.supplements.length})`),
-                selected.supplements.map((s, i) => h('p', { key: i, className: 'crew-prose crew-muted' }, s.text)),
-              ) : null,
-              h('div', { className: 'crew-row crew-row--end' },
-                h(Btn, { onClick: () => openSession(selected.sessionId) }, 'Open session'),
-                h(Btn, { onClick: () => act('/work', { action: 'rerun', id: selected.id }) }, 'Rerun'),
-                h(Btn, { tone: 'danger', onClick: () => act('/work', { action: 'stop', id: selected.id }) }, 'Stop'),
-              ),
-              h(SupplementBox, { id: selected.id, act, onError }),
-            )
-          : null,
-      )
-    }
-
-    function SupplementBox({ id, act, onError }) {
+    function Supplement({ work, act }) {
       const [text, setText] = useState('')
-      return h('div', { className: 'crew-row' },
-        h(Input, { value: text, onChange: (e) => setText(e.target.value), placeholder: 'Add a correction or extra requirement…' }),
-        h(Btn, {
+      return h('div', { className: 'cr-inline cr-inline-end' },
+        h(Input, { value: text, placeholder: t('field.supplement'), onChange: (e) => setText(e.target.value) }),
+        h(Button, {
           disabled: !text.trim(),
           onClick: async () => {
-            try {
-              await act('/work', { action: 'supplement', id, text })
-              setText('')
-            } catch (error) {
-              onError(error)
-            }
+            await act('/work', { action: 'supplement', id: work.id, text })
+            setText('')
           },
-        }, 'Send'),
-      )
+        }, t('action.send')))
     }
 
-    const SETTINGS_FIELDS = [
-      ['models', 'Models', [
-        ['provider', 'Provider', 'text', 'inherit'],
-        ['model', 'Model', 'text', 'inherit'],
-        ['reasoningEffort', 'Reasoning effort', 'text', 'inherit'],
+    function Work({ data, act, openSession }) {
+      const [creating, setCreating] = useState(false)
+      const [filter, setFilter] = useState('all')
+      const [selectedId, setSelectedId] = useState('')
+      const memberName = (id) => data.members.find((m) => m.id === id)?.name || '—'
+      const filtered = data.work.filter((w) => filter === 'all'
+        || (filter === 'needs' ? isPerson(w) : filter === 'working' ? (w.stage === 'working' || w.stage === 'working/queued') : w.stage === 'ended'))
+      const selected = data.work.find((w) => w.id === selectedId)
+      const filters = [['all', t('work.filter.all')], ['needs', t('work.filter.needs')], ['working', t('work.filter.working')], ['ended', t('work.filter.ended')]]
+      return h('div', { className: 'cr-stack' },
+        h(Section, {
+          title: t('work.title'),
+          count: filtered.length,
+          action: h(Button, { variant: 'primary', onClick: () => setCreating((v) => !v) }, creating ? t('action.close') : t('action.newWork')),
+        },
+          creating ? h(NewWork, { data, act, onClose: () => setCreating(false) }) : null,
+          h('div', { className: 'cr-filters' }, filters.map(([id, label]) =>
+            h('button', {
+              key: id,
+              type: 'button',
+              className: 'cr-filter',
+              'data-active': filter === id ? 'true' : undefined,
+              onClick: () => setFilter(id),
+            }, label))),
+          filtered.length
+            ? filtered.map((w) => h(Row, {
+                key: w.id,
+                title: w.title,
+                description: [memberName(w.memberId), when(w.updatedAt)].join(' · '),
+                active: selectedId === w.id,
+                onClick: () => setSelectedId(w.id),
+                end: h(Tag, { tone: TONE[w.stage] || 'quiet' }, stageText(w)),
+              }))
+            : h(Empty, null, t('empty.work'))),
+        selected
+          ? h(Section, {
+              title: selected.title,
+              action: h('div', { className: 'cr-inline' },
+                selected.sessionId ? h(Button, { onClick: () => openSession(selected.sessionId) }, t('action.openSession')) : null,
+                h(Button, { onClick: () => act('/work', { action: 'rerun', id: selected.id }) }, t('action.rerun')),
+                h(Button, { variant: 'danger', onClick: () => act('/work', { action: 'stop', id: selected.id }) }, t('action.stop'))),
+            },
+              h(Question, { work: selected, act, onError: () => undefined }),
+              h('p', { className: 'cr-prose' }, selected.brief),
+              selected.report ? h('p', { className: 'cr-prose cr-prose-quiet' }, selected.report) : null,
+              selected.supplements?.length
+                ? h('details', { className: 'cr-details' },
+                    h('summary', null, `${t('work.supplements')} (${selected.supplements.length})`),
+                    selected.supplements.map((s, i) => h('p', { key: i, className: 'cr-prose cr-prose-quiet' }, s.text)))
+                : null,
+              h(Supplement, { work: selected, act }))
+          : null)
+    }
+
+    /** Settings groups: [group, title key, fields[field, label key, control, extra]]. */
+    const SETTINGS = [
+      ['models', 'settings.models', [
+        ['provider', 'field.provider', 'text', 'field.inherit'],
+        ['model', 'field.model', 'text', 'field.inherit'],
+        ['reasoningEffort', 'field.reasoning', 'text', 'field.inherit'],
       ]],
-      ['delegation', 'Delegation', [['maxParallel', 'Max parallel work', 'number']]],
-      ['approvals', 'Approvals', [['default', 'Default policy', 'select', ['workspace-write', 'read-only', 'danger-full-access']]]],
-      ['isolation', 'Isolation', [
-        ['mode', 'Mode', 'select', ['isolated', 'shared', 'custom']],
-        ['root', 'Root directory', 'text', 'empty = inside .dsh-crew'],
-        ['prepare', 'Prepare command', 'area', 'Runs once in an empty member directory, e.g. git worktree add "$DSH_CREW_DIR" -b "crew/$DSH_CREW_MEMBER_ID" HEAD'],
+      ['delegation', 'settings.delegation', [['maxParallel', 'settings.maxParallel', 'number']]],
+      ['approvals', 'settings.approvals', [['default', 'settings.defaultPolicy', 'select', ['workspace-write', 'read-only', 'danger-full-access']]]],
+      ['isolation', 'settings.isolation', [
+        ['mode', 'settings.mode', 'select', ['isolated', 'shared', 'custom']],
+        ['root', 'settings.root', 'text', 'settings.rootHint'],
+        ['prepare', 'settings.prepare', 'area', 'settings.prepareHint'],
       ]],
-      ['lead', 'Lead', [['persona', 'Persona', 'area'], ['brief', 'Standing brief', 'area']]],
-      ['schedule', 'Schedules', [['timeZone', 'Time zone', 'text', 'IANA, e.g. Europe/Moscow']]],
-      ['memory', 'Memory', [['notesMaxChars', 'Notes limit', 'number'], ['skillsMaxChars', 'Skills limit', 'number'], ['activityMax', 'Activity records', 'number']]],
-      ['language', 'Language', [['locale', 'Panel language', 'select', ['en', 'ru']]]],
-      ['report', 'Reports', [['style', 'Style', 'select', ['summary', 'detailed', 'quiet']]]],
+      ['lead', 'settings.lead', [['persona', 'settings.persona', 'area'], ['brief', 'settings.brief', 'area']]],
+      ['schedule', 'settings.schedule', [['timeZone', 'settings.timeZone', 'text', 'settings.timeZoneHint']]],
+      ['memory', 'settings.memory', [
+        ['notesMaxChars', 'settings.notesLimit', 'number'],
+        ['skillsMaxChars', 'settings.skillsLimit', 'number'],
+        ['activityMax', 'settings.activityLimit', 'number'],
+      ]],
+      ['language', 'settings.language', [['locale', 'settings.localeLabel', 'select', ['en', 'ru']]]],
+      ['report', 'settings.report', [['style', 'settings.reportStyle', 'select', ['summary', 'detailed', 'quiet']]]],
     ]
 
-    function Settings({ data, act, onError }) {
+    function Settings({ data, act }) {
       const [form, setForm] = useState(() => data.settings)
       const [dirty, setDirty] = useState(false)
       const [saving, setSaving] = useState(false)
@@ -526,44 +780,36 @@ window.__ModuleLoader__.load({
         try {
           await act('/settings', { patch: form })
           setDirty(false)
-        } catch (error) {
-          onError(error)
         } finally {
           setSaving(false)
         }
       }
-      return h('div', { className: 'crew-stack' },
-        SETTINGS_FIELDS.map(([group, title, fields]) =>
-          h('section', { key: group, className: 'crew-card' },
-            h('h3', { className: 'crew-h3' }, title),
-            h('div', { className: 'crew-grid' }, fields.map(([key, label, kind, extra]) =>
-              h(Field, { key, label, hint: typeof extra === 'string' && group === 'isolation' ? extra : undefined },
-                kind === 'select'
-                  ? h('select', { className: 'crew-input', value: form[group]?.[key] || '', onChange: setDeep(group, key) },
-                      (Array.isArray(extra) ? extra : []).map((option) => h('option', { key: option, value: option }, option)))
-                  : kind === 'area'
-                    ? h(Area, { value: form[group]?.[key] || '', onChange: setDeep(group, key), rows: 3 })
-                    : h(Input, { type: kind === 'number' ? 'number' : 'text', value: form[group]?.[key] ?? '', onChange: setDeep(group, key), placeholder: typeof extra === 'string' ? extra : '' }),
-              ),
-            )),
-          ),
-        ),
-        h('div', { className: 'crew-row crew-row--end crew-savebar' },
-          dirty ? h('span', { className: 'crew-muted' }, 'Unsaved changes') : null,
-          h(Btn, { tone: 'primary', disabled: !dirty || saving, onClick: save }, saving ? 'Saving…' : 'Save settings'),
-        ),
-      )
+      return h('div', { className: 'cr-stack' },
+        SETTINGS.map(([group, title, fields]) => h(Section, { key: group, title: t(title) },
+          h('div', { className: 'cr-form-grid' }, fields.map(([key, label, kind, extra]) =>
+            h(Field, {
+              key,
+              label: t(label),
+              // A string `extra` is either a hint key or a placeholder; hints read as sentences.
+              hint: typeof extra === 'string' && extra.startsWith('settings.') ? t(extra) : undefined,
+            },
+              kind === 'select'
+                ? h(Select, { value: form[group]?.[key] || '', onChange: setDeep(group, key) },
+                    (Array.isArray(extra) ? extra : []).map((option) => h('option', { key: option, value: option }, option)))
+                : kind === 'area'
+                  ? h(Area, { value: form[group]?.[key] || '', onChange: setDeep(group, key), rows: 3 })
+                  : h(Input, {
+                      type: kind === 'number' ? 'number' : 'text',
+                      value: form[group]?.[key] ?? '',
+                      onChange: setDeep(group, key),
+                      placeholder: typeof extra === 'string' && !extra.startsWith('settings.') ? t(extra) : '',
+                    })))))),
+        h('div', { className: 'cr-savebar' },
+          dirty ? h('span', { className: 'cr-hint' }, t('settings.savebar')) : null,
+          h(Button, { variant: 'primary', disabled: !dirty || saving, onClick: save }, saving ? t('action.saving') : t('action.save'))))
     }
 
     // ------------------------------------------------------------------- shell
-
-    const TABS = [
-      ['overview', 'Overview'],
-      ['members', 'Members'],
-      ['groups', 'Groups'],
-      ['work', 'Work'],
-      ['settings', 'Settings'],
-    ]
 
     function Panel({ openSession }) {
       const [data, setData] = useState(null)
@@ -573,8 +819,7 @@ window.__ModuleLoader__.load({
 
       const load = useCallback(async () => {
         try {
-          const next = await request('/state')
-          setData(next)
+          setData(await request('/state'))
           setError('')
         } catch (err) {
           setError(String(err?.message || err))
@@ -582,8 +827,8 @@ window.__ModuleLoader__.load({
       }, [])
 
       useEffect(() => {
-        load()
-        const interval = setInterval(load, POLL_MS)
+        void load()
+        const interval = setInterval(() => { void load() }, POLL_MS)
         return () => clearInterval(interval)
       }, [load])
 
@@ -591,7 +836,6 @@ window.__ModuleLoader__.load({
         setToast(message)
         setTimeout(() => setToast(''), 2500)
       }
-
       const act = useCallback(async (path, body) => {
         try {
           await request(path, { method: 'POST', body })
@@ -608,136 +852,344 @@ window.__ModuleLoader__.load({
           const result = await request('/lead', { method: 'POST', body: {} })
           const opened = await openSession(result.sessionId)
           await load()
-          if (!opened) flash('The Lead was created. Refresh the page and open “Crew Lead” from the session list.')
+          if (!opened) flash(t('error.load'))
         } catch (err) {
           flash(String(err?.message || err))
         }
       }, [load, openSession])
 
-      return h('div', { className: 'crew-root' },
-        h('header', { className: 'crew-head' },
-          h('div', null,
-            h('div', { className: 'crew-head-title' }, 'Crew'),
-            data ? h('div', { className: 'crew-muted' }, `${data.counts.needsPerson} need you · ${data.counts.running} running · ${data.counts.members} members`) : null,
-          ),
-          h('div', { className: 'crew-row' },
-            h(Btn, { tone: 'primary', onClick: openLead }, 'Open Lead'),
-            h(Btn, { onClick: load, title: 'Refresh' }, 'Refresh'),
-          ),
-        ),
-        h('nav', { className: 'crew-tabs' }, TABS.map(([key, label]) =>
-          h('button', { key, type: 'button', className: `crew-tab${tab === key ? ' is-on' : ''}`, onClick: () => setTab(key) }, label,
-            key === 'overview' && data?.counts.needsPerson ? h('span', { className: 'crew-dot' }) : null),
-        )),
-        error ? h('div', { className: 'crew-error' }, error) : null,
-        h('main', { className: 'crew-body' },
+      const debug = data?.debug || {}
+      const counts = data?.counts
+      const summary = counts
+        ? counts.needsPerson
+          ? t('app.summary', { need: counts.needsPerson, working: counts.running, members: counts.members })
+          : t('app.summaryQuiet')
+        : ''
+
+      const tabs = [
+        ['overview', t('tab.overview'), Boolean(counts?.needsPerson)],
+        ['members', t('tab.members')],
+        ['groups', t('tab.groups')],
+        ['work', t('tab.work')],
+        ['settings', t('tab.settings')],
+      ]
+
+      return h('div', { className: 'cr-root' },
+        h('header', { className: 'cr-page-head' },
+          h('div', { className: 'cr-page-heading' },
+            h('h1', { className: 'cr-page-title' }, t('app.title')),
+            summary ? h('p', { className: 'cr-page-summary' }, summary) : null),
+          h('div', { className: 'cr-inline' },
+            h(Button, { variant: 'primary', onClick: openLead }, t('action.openLead')),
+            h(Button, { onClick: () => { void load() } }, t('action.refresh')))),
+        h(Tabs, { items: tabs, value: tab, onChange: setTab }),
+        debug.lastError
+          ? h('div', { className: 'cr-banner', role: 'status' },
+              t('error.plugin', { where: debug.lastError.where, age: when(debug.lastError.at), message: debug.lastError.message }))
+          : null,
+        error ? h('div', { className: 'cr-banner' }, error) : null,
+        h('div', { className: 'cr-page-body' },
           !data
             ? h(Skeleton)
             : tab === 'overview'
               ? h(Overview, { data, act: safe, openSession })
               : tab === 'members'
-                ? h(Members, { data, act: safe, openSession, refresh: load, onError: (err) => flash(String(err?.message || err)) })
+                ? h(Members, { data, act: safe, openSession, onError: (err) => flash(String(err?.message || err)) })
                 : tab === 'groups'
-                  ? h(Groups, { data, act: safe, openSession, onError: (err) => flash(String(err?.message || err)) })
+                  ? h(Groups, { data, act: safe, openSession })
                   : tab === 'work'
-                  ? h(Work, { data, act: safe, openSession, onError: (err) => flash(String(err?.message || err)) })
-                  : h(Settings, { data, act, onError: (err) => flash(String(err?.message || err)) }),
-        ),
-        toast ? h('div', { className: 'crew-toast' }, toast) : null,
-      )
+                    ? h(Work, { data, act: safe, openSession })
+                    : h(Settings, { data, act })),
+        toast ? h('div', { className: 'cr-toast', role: 'status' }, toast) : null)
     }
 
     function SidebarIcon(props) {
       const size = props.size || 18
-      return h('span', { style: { display: 'inline-flex', width: size, height: size } },
+      return h('span', { className: 'cr-icon', style: { width: size, height: size } },
         h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
           h('circle', { cx: 9, cy: 8, r: 2.6 }),
           h('path', { d: 'M4 19c0-2.8 2.2-4.6 5-4.6s5 1.8 5 4.6' }),
           h('circle', { cx: 16.5, cy: 9.5, r: 1.9 }),
-          h('path', { d: 'M14.5 18.4c0-2.1 1.4-3.5 3.2-3.5 1.9 0 3.3 1.4 3.3 3.5' }),
-        ),
-      )
+          h('path', { d: 'M14.5 18.4c0-2.1 1.4-3.5 3.2-3.5 1.9 0 3.3 1.4 3.3 3.5' })))
     }
 
+    /**
+     * The panel's stylesheet. Tokens only — no literal colour, font or spacing value that the host
+     * also defines — and measurements copied from the host's management pages.
+     */
     const CSS = `
-.crew-root{--crew-bg:var(--dsw-alias-bg-base,#fff);--crew-layer:var(--dsw-alias-bg-layer-1,#fafafa);--crew-layer2:var(--dsw-alias-bg-layer-2,#f2f2f2);--crew-border:var(--dsw-alias-border-l1,#e5e5e5);--crew-border2:var(--dsw-alias-border-l2,#d4d4d4);--crew-text:var(--dsw-alias-label-primary,#1a1a1a);--crew-muted:var(--dsw-alias-label-secondary,#666);--crew-brand:var(--dsw-alias-brand-primary,#4c8dff);--crew-err:var(--dsw-alias-state-error-primary,#c33);--crew-ok:var(--dsw-alias-state-success-primary,#2a8a5f);--crew-warn:var(--dsw-alias-state-warn-primary,#9a6b00);--crew-idle:var(--dsw-alias-state-idle-primary,#888);
-  display:flex;flex-direction:column;height:100%;min-height:0;width:100%;background:var(--crew-bg);color:var(--crew-text);font-size:13.5px;box-sizing:border-box}
-.crew-root *{box-sizing:border-box}
-.crew-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--crew-border)}
-.crew-head-title{font-size:15px;font-weight:600}
-.crew-muted{color:var(--crew-muted);font-size:12.5px}
-.crew-tabs{display:flex;gap:2px;padding:0 16px;border-bottom:1px solid var(--crew-border);background:var(--crew-layer)}
-.crew-tab{appearance:none;border:0;background:transparent;color:var(--crew-muted);padding:10px 12px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;display:inline-flex;align-items:center;gap:6px}
-.crew-tab.is-on{color:var(--crew-text);border-bottom-color:var(--crew-brand)}
-.crew-dot{width:6px;height:6px;border-radius:50%;background:var(--crew-warn);display:inline-block}
-.crew-body{flex:1;min-height:0;overflow:auto;padding:18px 20px 28px}
-.crew-stack{display:flex;flex-direction:column;gap:14px;max-width:980px}
-.crew-section{display:flex;flex-direction:column;gap:8px}
-.crew-h2{font-size:13px;font-weight:600;margin:0;letter-spacing:.02em;text-transform:uppercase;color:var(--crew-muted)}
-.crew-h3{font-size:13px;font-weight:600;margin:0 0 8px}
-.crew-card{border:1px solid var(--crew-border);border-radius:10px;background:var(--crew-layer);padding:14px;display:flex;flex-direction:column;gap:10px}
-.crew-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.crew-row--between{justify-content:space-between}
-.crew-row--end{justify-content:flex-end}
-.crew-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-.crew-line{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--crew-border)}
-.crew-line-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.crew-title{font-weight:500;font-size:13.5px}
-.crew-prose{margin:0;line-height:1.5;white-space:pre-wrap;font-size:13px}
-.crew-clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.crew-report{border-left:2px solid var(--crew-border2);padding-left:10px}
-.crew-btn{appearance:none;border:1px solid var(--crew-border2);background:var(--crew-layer);color:var(--crew-text);border-radius:7px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
-.crew-btn:hover{background:var(--crew-layer2)}
-.crew-btn:disabled{opacity:.45;cursor:default}
-.crew-btn--primary{background:var(--crew-brand);border-color:var(--crew-brand);color:#fff}
-.crew-btn--danger{color:var(--crew-err)}
-.crew-badge{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--crew-border2);color:var(--crew-muted);white-space:nowrap}
-.crew-badge--ok{color:var(--crew-ok);border-color:currentColor}
-.crew-badge--err{color:var(--crew-err);border-color:currentColor}
-.crew-badge--warn{color:var(--crew-warn);border-color:currentColor}
-.crew-badge--run{color:var(--crew-brand);border-color:currentColor}
-.crew-field{display:flex;flex-direction:column;gap:5px;min-width:0}
-.crew-field-label{font-size:12px;color:var(--crew-muted)}
-.crew-hint{font-size:11.5px;color:var(--crew-muted)}
-.crew-input,.crew-area{width:100%;border:1px solid var(--crew-border2);border-radius:7px;background:var(--crew-bg);color:var(--crew-text);padding:7px 9px;font:inherit;font-size:13px}
-.crew-area{resize:vertical}
-.crew-input:focus,.crew-area:focus{outline:2px solid var(--crew-brand);outline-offset:-1px}
-.crew-split{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
-.crew-list{display:flex;flex-direction:column;gap:4px}
-.crew-listrow{appearance:none;border:1px solid transparent;background:transparent;color:inherit;text-align:left;padding:8px;border-radius:7px;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px}
-.crew-listrow:hover{background:var(--crew-layer)}
-.crew-listrow.is-on{background:var(--crew-layer2);border-color:var(--crew-border2)}
-.crew-listrow-name{font-weight:500}
-.crew-detail{min-width:0;display:flex;flex-direction:column;gap:12px}
-.crew-worklist{display:flex;flex-direction:column;border:1px solid var(--crew-border);border-radius:10px;overflow:hidden}
-.crew-workrow{appearance:none;border:0;border-bottom:1px solid var(--crew-border);background:transparent;color:inherit;text-align:left;font:inherit;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
-.crew-workrow:last-child{border-bottom:0}
-.crew-workrow:hover,.crew-workrow.is-on{background:var(--crew-layer)}
-.crew-workrow-main{display:flex;flex-direction:column;gap:2px;min-width:0}
-.crew-chipbtn{appearance:none;border:1px solid var(--crew-border2);background:transparent;color:var(--crew-muted);border-radius:999px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;text-transform:capitalize}
-.crew-chipbtn.is-on{background:var(--crew-layer2);color:var(--crew-text)}
-.crew-chiplist{display:flex;flex-wrap:wrap;gap:6px}
-.crew-chip{border:1px solid var(--crew-border);border-radius:999px;padding:3px 9px;font-size:12px;color:var(--crew-muted)}
-.crew-details{border-top:1px solid var(--crew-border);padding-top:8px}
-.crew-details summary{cursor:pointer;color:var(--crew-muted);font-size:12.5px;margin-bottom:8px}
-.crew-empty{color:var(--crew-muted);padding:24px 0}
-.crew-error{border:1px solid var(--crew-err);color:var(--crew-err);border-radius:8px;margin:12px 20px 0;padding:8px 10px;font-size:12.5px}
-.crew-toast{position:absolute;right:16px;bottom:16px;background:var(--crew-layer2);border:1px solid var(--crew-border2);border-radius:8px;padding:8px 10px;font-size:12.5px;max-width:320px}
-.crew-savebar{padding-top:4px}
-.crew-question{border:1px solid var(--crew-warn);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;background:transparent}
-.crew-question-text{font-weight:500;line-height:1.4}
-.crew-root{position:relative}
-@media (max-width:760px){.crew-split{grid-template-columns:1fr}}
+.cr-root {
+  --cr-inset: clamp(20px, 4vw, 40px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.cr-root *, .cr-root *::before, .cr-root *::after { box-sizing: border-box; }
+
+.cr-page-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px var(--cr-inset) 0;
+}
+.cr-page-heading { min-width: 0; }
+.cr-page-title { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+.cr-page-summary { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+
+/* The host's tab strip: 13/20 labels, tertiary until active, a 2px underline under the active tab. */
+.cr-tabs {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  margin: 12px var(--cr-inset) 0;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+.cr-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 7px 1px 9px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.cr-tab[data-active='true'] { color: var(--dsw-alias-label-primary); }
+@media (hover: hover) { .cr-tab:hover { color: var(--dsw-alias-label-primary); } }
+.cr-tab[data-active='true']::after,
+.cr-tab:focus-visible::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--dsw-alias-label-primary);
+  content: '';
+}
+.cr-tab:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+  border-radius: 2px;
+  color: var(--dsw-alias-label-primary);
+}
+.cr-tab-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--dsw-alias-state-warn-primary); }
+
+.cr-page-body { flex: 1; min-height: 0; overflow: auto; padding: 20px var(--cr-inset) 32px; }
+.cr-stack { display: flex; flex-direction: column; gap: 28px; max-width: 860px; }
+.cr-section { display: flex; flex-direction: column; gap: 8px; }
+.cr-section-head { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.cr-section-title { flex: 1; margin: 0; font-size: 14px; line-height: 22px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-section-count { flex: none; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.cr-section-action { flex: none; display: flex; align-items: center; gap: 4px; }
+
+.cr-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-lg);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.cr-row[data-clickable='true'] { width: calc(100% + 16px); cursor: pointer; }
+.cr-row + .cr-row { margin-top: 2px; }
+@media (hover: hover) { .cr-row[data-clickable='true']:hover { background: var(--dsw-alias-interactive-bg-hover); } }
+.cr-row[data-active='true'] { background: var(--dsw-alias-interactive-bg-active); }
+.cr-row:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+.cr-row-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cr-row-title { font-size: 14px; line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-row-desc { font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-row-end { flex: none; display: flex; align-items: center; gap: 4px; }
+.cr-row-prose { margin: 0; font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-row-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+.cr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cr-btn[data-variant='primary'] { background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); }
+.cr-btn[data-variant='danger'] { color: var(--dsw-alias-state-error-primary); }
+@media (hover: hover) {
+  .cr-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+  .cr-btn[data-variant='primary']:hover { background: var(--dsw-alias-button-primary-hover); color: var(--dsw-alias-label-primary-foreground); }
+  .cr-btn[data-variant='danger']:hover { background: var(--dsw-alias-interactive-bg-hover-danger); color: var(--dsw-alias-state-error-primary); }
+}
+.cr-btn:disabled { opacity: 0.45; cursor: default; }
+.cr-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.cr-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.cr-tag[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
+.cr-tag[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
+.cr-tag[data-tone='business'] { color: var(--dsw-alias-state-business-primary); }
+
+.cr-form { display: flex; flex-direction: column; gap: 14px; }
+.cr-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.cr-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.cr-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cr-field-label { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.cr-field-hint { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.cr-input, .cr-textarea {
+  width: 100%;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.cr-textarea { resize: vertical; }
+.cr-input:focus-visible, .cr-textarea:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.cr-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.cr-inline-end { justify-content: flex-end; margin-top: 4px; }
+.cr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
+.cr-empty { margin: 0; padding: 6px 8px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+.cr-prose { margin: 0; font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-prose-quiet { color: var(--dsw-alias-label-secondary); padding-left: 10px; border-left: 2px solid var(--dsw-alias-border-l2); }
+
+.cr-details { display: flex; flex-direction: column; gap: 10px; }
+.cr-details > summary { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.cr-details > summary:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.cr-filters { display: flex; align-items: center; gap: 4px; }
+.cr-filter {
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  padding: 4px 9px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.cr-filter[data-active='true'] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+@media (hover: hover) { .cr-filter:hover { color: var(--dsw-alias-label-primary); } }
+.cr-filter:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.cr-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-settings-card-fill);
+  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-settings-card-stroke);
+}
+.cr-question-head { display: flex; align-items: center; gap: 8px; }
+.cr-question-text { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+
+.cr-banner {
+  flex: none;
+  margin: 12px var(--cr-inset) 0;
+  padding: 8px 10px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.cr-savebar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+
+.cr-skeleton {
+  height: 120px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-skeleton);
+}
+
+.cr-toast {
+  position: absolute;
+  right: var(--cr-inset);
+  bottom: 16px;
+  max-width: 320px;
+  padding: 8px 10px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-3);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.cr-icon { display: inline-flex; align-items: center; justify-content: center; }
 `
 
     return {
-      inject: ['slots', 'sessions', 'uiWorkspace'],
+      inject: ['slots', 'sessions', 'uiWorkspace', 'locale'],
       apply(ctx) {
-        /**
-         * Open a Session only after the catalog actually lists it. A freshly created Session
-         * can take a moment to appear; opening an unlisted id falls through to DSH's
-         * "choose workspace" flow and silently opens a different chat.
-         */
+        ctx.effect(() => ctx.locale.register(NS, { en, ru }), 'crew: dictionaries')
+        try {
+          t = ctx.locale.bind(NS)
+        } catch {
+          /* a profile without the locale service keeps the local dictionary */
+        }
+
+        /** Open a Session only once the catalog lists it; an unlisted id falls through to DSH's workspace flow. */
         const openSession = async (sessionId) => {
           if (!sessionId) return false
           for (let attempt = 0; attempt < 8; attempt++) {
@@ -755,13 +1207,13 @@ window.__ModuleLoader__.load({
           }
           return false
         }
-        const style = React.createElement('style', null, CSS)
+
+        const style = h('style', { 'data-plugin': '@local/dsh-crew' }, CSS)
         const wrap = (Component) => function CrewMount(props) {
           return h(React.Fragment, null, style, h(Component, { ...props, openSession }))
         }
         ctx.slots.inject('sidebar.panellist', () =>
-          ctx.slots.register({ name: 'sidebar.panellist', id: 'crew', order: 7, label: () => 'Crew' }, SidebarIcon),
-        )
+          ctx.slots.register({ name: 'sidebar.panellist', id: 'crew', order: 7, label: () => t('app.title') }, SidebarIcon))
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'crew' }, wrap(Panel)))
       },
     }
