@@ -98,6 +98,21 @@ Opening a blank Session in the Web UI selects the default preset, so the Lead co
 `agent-preset/selected` and when the Lead is ensured. `tests/lead.mjs` drives the event and asserts
 the correct `select(agent, 'dsh-crew-lead')` call.
 
+## Decoration is fail-soft and self-reporting
+
+A single catch around the whole decoration disposed the Lead's prompt *and* tools whenever any one
+step threw, which hid the cause across several restarts (`session-f59fb43a…` had the Lead preset in
+its header, no `[Crew]`, and no `crew_*` in a 303-tool header). Each step now runs independently, and
+the first failure is stored as `state.lastError` and shown by the panel:
+
+```
+Plugin error — restrict: tools.restrict() names unknown global tool …
+```
+
+`GET /api/crew/state` exposes `debug.build` (matched against `lib/version.js`) and
+`debug.lastError`, so a running process can be compared with the checkout without guessing whether a
+restart took.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:
