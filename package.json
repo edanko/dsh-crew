@@ -1,9 +1,9 @@
 {
-  "name": "@local/dsh-crew",
-  "version": "0.3.0",
+  "name": "dsh-crew",
+  "version": "0.5.0",
   "private": false,
   "type": "module",
-  "description": "Crew: a lead conversation that hires named specialists, runs their work in real DSH sessions, and keeps a calm board of what needs you.",
+  "description": "A Lead conversation that hires named specialists, runs their work in real DSH sessions, and keeps a calm board of what needs you.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -45,6 +45,29 @@
   "license": "MIT",
   "scripts": {
     "test": "node tests/smoke.mjs && node tests/host.mjs && node tests/lead.mjs && node tests/decoration.mjs && node tests/workflow.mjs && node tests/panel.mjs",
-    "test:panel": "node tests/panel.mjs"
+    "test:panel": "node tests/panel.mjs",
+    "check": "npm run syntax && npm test",
+    "syntax": "for f in index.js client.js lib/*.js tests/*.mjs; do node --check \"$f\" || exit 1; done",
+    "pack:check": "node scripts/pack-check.mjs"
+  },
+  "author": "Egor Danko",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/edanko/dsh-crew.git"
+  },
+  "homepage": "https://github.com/edanko/dsh-crew#readme",
+  "bugs": {
+    "url": "https://github.com/edanko/dsh-crew/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "jsdom": "29.1.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

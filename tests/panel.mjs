@@ -10,11 +10,48 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
-const DEPS = '/home/egor/src/dsh-superagent/node_modules'
-const requireFrom = createRequire(`${DEPS}/`)
-const React = requireFrom('react')
-const ReactDOMClient = requireFrom('react-dom/client')
-const { JSDOM } = requireFrom('jsdom')
+/**
+ * Resolve React, react-dom and jsdom. They are devDependencies of this package and never ship; when
+ * they are not installed the test says so and skips, so a checkout without `npm install` still runs
+ * the rest of the suite. Under CI a missing dependency is a failure — the workflow installs them, and
+ * a silent skip there would hide a broken install.
+ */
+const here = createRequire(new URL('../package.json', import.meta.url))
+function loadDeps() {
+  const candidates = [here]
+  // `CREW_TEST_DEPS` lets a checkout borrow the toolchain from elsewhere (another profile's install).
+  for (const base of [process.env.CREW_TEST_DEPS]) {
+    if (!base) continue
+    try {
+      candidates.push(createRequire(`${base.replace(/\/$/, '')}/`))
+    } catch {
+      /* not a usable fallback */
+    }
+  }
+  for (const resolve of candidates) {
+    try {
+      return {
+        React: resolve('react'),
+        ReactDOMClient: resolve('react-dom/client'),
+        JSDOM: resolve('jsdom').JSDOM,
+      }
+    } catch {
+      /* try the next candidate */
+    }
+  }
+  return undefined
+}
+const deps = loadDeps()
+if (!deps) {
+  const reason = 'react, react-dom and jsdom are not installed'
+  if (process.env.CI) {
+    console.error(`panel: ${reason}. Run npm install before the suite in CI.`)
+    process.exit(1)
+  }
+  console.log(`panel: skipped (${reason}; run npm install to include this test)`)
+  process.exit(0)
+}
+const { React, ReactDOMClient, JSDOM } = deps
 
 // --- DOM ------------------------------------------------------------------------------------
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://127.0.0.1:3080' })
@@ -57,7 +94,7 @@ const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 // The artifact registers itself on the global loader; evaluating it mirrors the browser.
 new Function('window', source)(globalThis.window)
 assert.ok(definition, 'the client registered a module definition')
-assert.equal(definition.id, '@local/dsh-crew')
+assert.equal(definition.id, 'dsh-crew')
 
 const dictionaries = {}
 const registered = []
@@ -102,7 +139,7 @@ await settle()
 const text = () => document.body.textContent
 /** The declarations of one class rule from the panel stylesheet. */
 const cssRule = (name) => {
-  const sheet = document.querySelector('style[data-plugin="@local/dsh-crew"]')?.textContent ?? ''
+  const sheet = document.querySelector('style[data-plugin="dsh-crew"]')?.textContent ?? ''
   const match = sheet.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))
   return match ? match[1] : ''
 }
@@ -182,7 +219,7 @@ assert.match(text(), /Default policy/, 'the settings tab renders its groups')
 assert.match(text(), /Prepare command/, 'the isolation group exposes the prepare command')
 
 // Styles are tokens only: no literal colour anywhere in the stylesheet.
-const css = $('style[data-plugin="@local/dsh-crew"]')?.textContent ?? ''
+const css = $('style[data-plugin="dsh-crew"]')?.textContent ?? ''
 assert.ok(css.length > 500, 'the stylesheet is injected with the panel')
 const literalColour = css.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)
 assert.equal(literalColour, null, `the stylesheet uses tokens only, found: ${literalColour}`)

@@ -1,7 +1,7 @@
 # The Crew bundle: the plugin, and the agent preset a Lead conversation runs under.
 - insert:
     - id: dsh-crew
-      name: '@local/dsh-crew'
+      name: 'dsh-crew'
     # The Lead preset. It is DSH's minimal composition plus the tools a Lead needs to
     # inspect and adjust work; Crew adds its own tools and prompt section at runtime.
     # Not offered in the preset picker: the name and description say whom it is for.

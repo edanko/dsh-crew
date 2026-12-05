@@ -1,5 +1,8 @@
 # Crew
 
+[![CI](https://github.com/edanko/dsh-crew/actions/workflows/ci.yml/badge.svg)](https://github.com/edanko/dsh-crew/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A lead conversation that hires named specialists, runs their work in real DeepSeek Harness sessions, and shows only what needs a person.
 
 Crew is one idea implemented as a thin layer over what DSH already has:
@@ -17,8 +20,10 @@ Nothing here re-implements chat, scheduling, approvals or the session log. The p
 Requirements: DSH with the Web GUI, and `dsh` on your `PATH`.
 
 ```
-dsh plugin --profile web add link:/home/egor/src/dsh-crew
+dsh plugin --profile web add github:edanko/dsh-crew
 ```
+
+For a local checkout, `add link:/path/to/dsh-crew` installs it the same way.
 
 Restart DSH. The bundle patch and the panel are read at startup, so a running process does not pick
 up a newly added bundle. After the restart a **Crew** entry sits in the left sidebar.
@@ -104,6 +109,24 @@ preset, in the workspace of the most recent conversation, and is titled **Crew L
 - The Lead sees a roster and a short board, not every session. That is intentional.
 - Crew does not bridge to external chat apps. Use DSH's own channels.
 - The activity ledger is bounded and derived from Crew records, not a second audit log.
+
+## Development
+
+Crew has no build step and no runtime dependencies: `index.js`, `client.js` and `lib/` are the artifacts.
+
+```sh
+npm install     # test toolchain only (react, react-dom, jsdom)
+npm test        # domain, host wiring, Lead creation, decoration, prepare/stages/questions, panel render
+npm run syntax  # node --check over every artifact
+npm run pack:check   # every file the bundle loads survives `npm pack`
+```
+
+`tests/panel.mjs` renders the real client bundle in jsdom and asserts what a person sees: the tab strip
+with its roles, each tab's content, and that the stylesheet uses host tokens only. Without the test
+toolchain installed it skips and says so; under CI it fails.
+
+CI runs on Node 22 and 24, and a second job checks the published tarball is complete — a file missing
+from `package.json`'s `files` breaks every install while the checkout still works.
 
 ## License
 

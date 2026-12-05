@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "labels": ["dependencies"],
+  "timezone": "Europe/Moscow",
+  "schedule": ["before 6am on monday"],
+  "pinDigests": true,
+  "packageRules": [
+    {
+      "description": "React, react-dom and jsdom exist only for the panel render test; group their routine bumps.",
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "test toolchain"
+    },
+    {
+      "description": "A React major is a rewrite of the test harness; review it alone.",
+      "matchPackageNames": ["react", "react-dom", "/^@types/react(-dom)?$/"],
+      "matchUpdateTypes": ["major"],
+      "groupName": null
+    },
+    {
+      "description": "Keep the workflow actions together and pinned to digests.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    }
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"]
+  }
+}

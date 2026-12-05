@@ -8,7 +8,7 @@
  * Plugin Manager and the Plugins settings section, which are the host's management references.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-crew',
+  id: 'dsh-crew',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -1222,7 +1222,7 @@ window.__ModuleLoader__.load({
           return false
         }
 
-        const style = h('style', { 'data-plugin': '@local/dsh-crew' }, CSS)
+        const style = h('style', { 'data-plugin': 'dsh-crew' }, CSS)
         const wrap = (Component) => function CrewMount(props) {
           return h(React.Fragment, null, style, h(Component, { ...props, openSession }))
         }

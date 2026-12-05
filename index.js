@@ -8,7 +8,7 @@ import { leadTools } from './lib/tools.js'
 import { registerRoutes } from './lib/http.js'
 import { resolveSettings } from './lib/settings.js'
 
-export const name = '@local/dsh-crew'
+export const name = 'dsh-crew'
 export const inject = ['agents', 'sessionController', 'subagents', 'tools', 'systemPrompt', 'webServer', 'workspaceRegistry']
 
 /** The directory that holds `state.json` and isolated member directories. */
