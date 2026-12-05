@@ -36,6 +36,19 @@ catalog does not list it; opening an unlisted id falls through to DSH's "choose 
 creates a different, plain chat. The panel now also waits for the catalog to list the Lead before
 opening it.
 
+## Preset config
+
+The `dsh-crew-lead` preset mounts DSH plugins directly, so it must carry their required configs:
+`tool-fs-search.sampleOverCapGlobResults` and `tool-todo.allowParallelInProgress`. Both are declared
+in `cordis.patch.yml` and were validated by loading each mounted plugin's `Config` schema:
+
+```
+node -e "import('@deepseek-ai/dsh-tool-fs-search/lib/index.js').then(m => m.Config({ sampleOverCapGlobResults: false }))"
+```
+
+If a future required key is added, the plugin now logs the failure and falls back to `standard` for the
+Lead, so the panel stays usable while the preset is repaired.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:
