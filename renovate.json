@@ -1,25 +1,52 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
-  "labels": ["dependencies"],
+  "extends": [
+    "config:recommended"
+  ],
+  "labels": [
+    "dependencies"
+  ],
   "timezone": "Europe/Moscow",
-  "schedule": ["before 6am on monday"],
+  "schedule": [
+    "before 6am on monday"
+  ],
   "pinDigests": true,
   "packageRules": [
     {
       "description": "React, react-dom and jsdom exist only for the panel render test; keep routine bumps together. Majors stay separate, because a React major rewrites the test harness.",
-      "matchDepTypes": ["devDependencies"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "test toolchain"
     },
     {
       "description": "Workflow actions move together and keep their digests pinned.",
-      "matchManagers": ["github-actions"],
+      "matchManagers": [
+        "github-actions"
+      ],
       "groupName": "github actions"
+    },
+    {
+      "description": "DeepSeek Harness ships React 18 (all 76 of its Client packages declare ^18.2.0) and a plugin receives that instance through the module loader. Testing against React 19 would exercise a React that never runs, so a major bump is declined deliberately rather than merged.",
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "/^@types/react(-dom)?$/"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
     }
   ],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 6am on the first day of the month"]
+    "schedule": [
+      "before 6am on the first day of the month"
+    ]
   }
 }
