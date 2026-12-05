@@ -1,0 +1,83 @@
+/** Lead creation test: workspace assignment, preset selection, title, decoration and reuse. */
+import assert from 'node:assert/strict'
+import { Sessions } from '../lib/sessions.js'
+import { resolveSettings } from '../lib/settings.js'
+
+const PRESET = 'dsh-crew-lead'
+const created = []
+const renamed = []
+const decorated = []
+let resolvePreset = PRESET
+
+function fakeStore(state) {
+  return {
+    state,
+    update(mutator) {
+      const draft = JSON.parse(JSON.stringify(this.state))
+      mutator(draft)
+      this.state = draft
+      return draft
+    },
+  }
+}
+function fakeAgent(id, preset) {
+  return {
+    id,
+    session: { id, header: { agentPreset: preset }, deriveMessages: () => [] },
+    ctx: {
+      tools: { register: (tool) => { decorated.push(tool.name); return () => {} } },
+      systemPrompt: { section: () => () => {} },
+    },
+  }
+}
+const crew = { state: { work: [] }, workForSession: () => undefined, members: () => [], groups: () => [], member: () => undefined, note: () => '', skill: () => '', group: () => undefined }
+const ctx = {
+  get(name) {
+    if (name === 'workspaceRegistry') {
+      return {
+        resolveByPath: async (path) => ({ id: 'ws-existing', path }),
+        create: async (path) => ({ id: 'ws-new', path }),
+      }
+    }
+    if (name === 'permissionPresets') return { set: () => {} }
+    if (name === 'sessions') return { list: () => [] }
+    return undefined
+  },
+  sessionController: {
+    list: async () => ({ items: [{ cwd: '/repo', updatedAt: 10 }, { cwd: '/old', updatedAt: 1 }] }),
+    create: async (request) => { created.push(request); return { sessionId: request.sessionId } },
+    rename: async (request) => { renamed.push(request) },
+    resolveAgent: async (id) => ({ agent: fakeAgent(id, resolvePreset) }),
+  },
+}
+
+const store = fakeStore({ lead: { sessionId: '' }, settings: {}, work: [] })
+const sessions = new Sessions({ ctx, config: { stateDir: '/tmp', leadPreset: PRESET, memberPreset: 'standard', subagentProvider: 'spawn' }, store, crew, log: { warn: () => {} } })
+sessions.storeSettings = () => resolveSettings(store.state.settings)
+sessions.toolsFactory = () => [{ name: 'crew_members', description: 'x', parameters: {}, output: { schema: { type: 'object' }, render: () => [] }, execute: async () => ({}) }]
+
+const agent = await sessions.ensureLead()
+assert.equal(agent.id, store.state.lead.sessionId)
+assert.equal(created.length, 1)
+assert.equal(created[0].agentPreset, PRESET)
+assert.equal(created[0].workspaceId, 'ws-existing')
+assert.equal(created[0].cwd, undefined)
+assert.deepEqual(renamed.at(-1), { sessionId: created[0].sessionId, title: 'Crew Lead' })
+assert.ok(decorated.includes('crew_members'))
+
+// A stored session on another preset is replaced rather than reused.
+assert.equal(await sessions.ensureLead(), agent)
+
+// Fresh instance, stored session on a foreign preset: a new session is created.
+resolvePreset = 'standard'
+const store2 = fakeStore({ lead: { sessionId: 'old-session' }, settings: {}, work: [] })
+const sessions2 = new Sessions({ ctx, config: { stateDir: '/tmp', leadPreset: PRESET, memberPreset: 'standard', subagentProvider: 'spawn' }, store: store2, crew, log: { warn: () => {} } })
+sessions2.storeSettings = () => resolveSettings(store2.state.settings)
+sessions2.toolsFactory = () => []
+created.length = 0
+const agent2 = await sessions2.ensureLead()
+assert.notEqual(agent2.id, 'old-session')
+assert.equal(created.length, 1)
+assert.equal(store2.state.lead.sessionId, agent2.id)
+
+console.log('lead: ok')

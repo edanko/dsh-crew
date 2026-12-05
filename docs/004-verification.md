@@ -22,6 +22,20 @@ The host half was already loaded by HMR through the installed bundle:
   the parent/root relationship, the prompt, the event listener and report capture.
 - The work record kept its session id in `~/.dsh-crew/state.json`.
 
+## Lead creation
+
+`tests/lead.mjs` covers the failure seen in the running GUI:
+
+- the Lead is created inside the workspace of the most recently active Session and with the
+  `dsh-crew-lead` preset declared by this bundle, titled **Crew Lead**;
+- a stored Lead session that runs a different preset is replaced, not reused;
+- the Crew tools are registered on the returned agent.
+
+The live failure it fixes: a session created without a `workspaceId` is unassigned, so the client
+catalog does not list it; opening an unlisted id falls through to DSH's "choose workspace" flow and
+creates a different, plain chat. The panel now also waits for the catalog to list the Lead before
+opening it.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:
