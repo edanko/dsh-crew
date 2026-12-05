@@ -7,19 +7,13 @@
   "pinDigests": true,
   "packageRules": [
     {
-      "description": "React, react-dom and jsdom exist only for the panel render test; group their routine bumps.",
+      "description": "React, react-dom and jsdom exist only for the panel render test; keep routine bumps together. Majors stay separate, because a React major rewrites the test harness.",
       "matchDepTypes": ["devDependencies"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "test toolchain"
     },
     {
-      "description": "A React major is a rewrite of the test harness; review it alone.",
-      "matchPackageNames": ["react", "react-dom", "/^@types/react(-dom)?$/"],
-      "matchUpdateTypes": ["major"],
-      "groupName": null
-    },
-    {
-      "description": "Keep the workflow actions together and pinned to digests.",
+      "description": "Workflow actions move together and keep their digests pinned.",
       "matchManagers": ["github-actions"],
       "groupName": "github actions"
     }
