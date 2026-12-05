@@ -9,7 +9,7 @@ import { registerRoutes } from './lib/http.js'
 import { resolveSettings } from './lib/settings.js'
 
 export const name = '@local/dsh-crew'
-export const inject = ['agents', 'sessionController', 'subagents', 'tools', 'systemPrompt', 'webServer']
+export const inject = ['agents', 'sessionController', 'subagents', 'tools', 'systemPrompt', 'webServer', 'workspaceRegistry']
 
 /** The directory that holds `state.json` and isolated member directories. */
 function stateDirectory() {
@@ -20,7 +20,7 @@ export function apply(ctx) {
   const log = ctx.logger
   const config = {
     stateDir: stateDirectory(),
-    leadPreset: process.env.DSH_CREW_LEAD_PRESET || 'standard',
+    leadPreset: process.env.DSH_CREW_LEAD_PRESET || 'dsh-crew-lead',
     memberPreset: process.env.DSH_CREW_MEMBER_PRESET || 'standard',
     subagentProvider: process.env.DSH_CREW_PROVIDER || 'spawn',
   }

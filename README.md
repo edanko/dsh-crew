@@ -56,7 +56,9 @@ Each member can override the provider, model, reasoning effort, directory and ap
   work/<member>/      each member's isolated working directory
 ```
 
-One crew per user, not per workspace. Set `DSH_CREW_DIR` to keep state elsewhere. `DSH_CREW_LEAD_PRESET`, `DSH_CREW_MEMBER_PRESET` and `DSH_CREW_PROVIDER` change the presets and the subagent provider.
+One crew per user, not per workspace. Set `DSH_CREW_DIR` to keep state elsewhere. The Lead runs under the bundle's own `dsh-crew-lead`
+preset, in the workspace of the most recent conversation, and is titled **Crew Lead**.
+`DSH_CREW_MEMBER_PRESET` and `DSH_CREW_PROVIDER` change the member preset and the subagent provider.
 
 ## Limits
 

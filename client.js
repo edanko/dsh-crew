@@ -561,8 +561,9 @@ window.__ModuleLoader__.load({
       const openLead = useCallback(async () => {
         try {
           const result = await request('/lead', { method: 'POST', body: {} })
-          await openSession(result.sessionId)
+          const opened = await openSession(result.sessionId)
           await load()
+          if (!opened) flash('The Lead was created. Refresh the page and open “Crew Lead” from the session list.')
         } catch (err) {
           flash(String(err?.message || err))
         }
@@ -685,17 +686,27 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'sessions', 'uiWorkspace'],
       apply(ctx) {
+        /**
+         * Open a Session only after the catalog actually lists it. A freshly created Session
+         * can take a moment to appear; opening an unlisted id falls through to DSH's
+         * "choose workspace" flow and silently opens a different chat.
+         */
         const openSession = async (sessionId) => {
-          if (!sessionId) return
-          try {
-            const snapshot = ctx.sessions.list.getSnapshot()
-            if (snapshot.phase !== 'ready' || !snapshot.byId[sessionId]) await ctx.sessions.refresh()
-            const list = ctx.sessions.list.getSnapshot()
-            if (list.phase === 'ready' && list.byId[sessionId]) ctx.uiWorkspace.openSession(sessionId)
-            else console.warn('Crew: that session is not in the list yet')
-          } catch (error) {
-            console.warn('Crew: could not open the session', error)
+          if (!sessionId) return false
+          for (let attempt = 0; attempt < 8; attempt++) {
+            try {
+              const snapshot = ctx.sessions.list.getSnapshot()
+              if (snapshot.phase === 'ready' && snapshot.byId[sessionId]) {
+                ctx.uiWorkspace.openSession(sessionId)
+                return true
+              }
+              await ctx.sessions.refresh()
+            } catch {
+              /* retry */
+            }
+            await new Promise((resolve) => setTimeout(resolve, 250))
           }
+          return false
         }
         const style = React.createElement('style', null, CSS)
         const wrap = (Component) => function CrewMount(props) {

@@ -16,7 +16,14 @@ Crew is a DSH bundle with two halves and no build step.
 
 ### Sessions
 
-- The Lead is created with `ctx.sessionController.create({ cwd, agentPreset })` and resolved with `resolveAgent`. Its tools and prompt section are registered in `agent/created` for that exact session id.
+- The Lead is created in a real Workspace: `workspaceRegistry.create(cwd)` (or the existing one from
+  `resolveByPath`) supplies `workspaceId`, and `sessionController.create({ sessionId, workspaceId,
+  agentPreset: 'dsh-crew-lead' })` creates it. A session created without a Workspace is unassigned,
+  and opening it falls through to DSH's "choose workspace" flow, which creates a different session.
+  It is renamed **Crew Lead** after it resolves. Its tools and prompt section are registered on
+  `agent/created` (and on `resolveAgent`) for that exact session id and preset.
+- The `dsh-crew-lead` preset is declared in this bundle's patch: persona, instructions, time, files,
+  search, shell and jobs, skills, compaction, todo and web. Crew adds its own tools on top.
 - A member runs as a continuable child: the first dispatch calls `ctx.subagents.startActivation({ provider, name, prompt, parent: lead, cwd, agentOptions })`; later dispatches call `ctx.subagents.sendMessage(lead, member.sessionId, …)`.
 - The member's last assistant message is kept on `turn/end` if no report tool call arrived, so a report is never lost.
 - A member calls `crew_report` to settle its work early with `done`, `blocked` or `waiting`.
