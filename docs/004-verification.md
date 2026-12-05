@@ -113,6 +113,27 @@ Plugin error — restrict: tools.restrict() names unknown global tool …
 `debug.lastError`, so a running process can be compared with the checkout without guessing whether a
 restart took.
 
+## The real cause, found in the loaded source
+
+`session-f59fb43a…` (created 04:17:53) ran under the process started 04:17:34, which had loaded
+commit `1bdb405` — and that commit still contained a leftover line from an earlier iteration:
+
+```js
+if (this.isLead(agent)) disposers.push(agent.ctx.tools.restrict({ allow: LEAD_TOOLS }))
+```
+
+`LEAD_TOOLS` names the crew tools, which live in the agent's own scope. `restrict` rejects that, the
+throw reached the single outer `catch`, and the catch disposed everything — the prompt section, the
+guard and the crew tools. The session kept its `dsh-crew-lead` header and title while behaving like
+a plain chat with 303 profile tools.
+
+That line is gone, and `tests/decoration.mjs` now pins the behaviour against a fake that implements
+the real `restrict` rules: own registrations are exempt, `allow` may name only known globals, guards
+run at execution time. It asserts the Lead ends with the prompt, the two crew tools, exactly one
+restriction naming only globals and a guard that refuses `mcp__kartta__grep` and `bash`; that the old
+mistake throws loudly; and that a failing restriction is recorded without taking the prompt or tools
+with it.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:

@@ -43,6 +43,6 @@
   ],
   "license": "MIT",
   "scripts": {
-    "test": "node tests/smoke.mjs && node tests/host.mjs && node tests/lead.mjs"
+    "test": "node tests/smoke.mjs && node tests/host.mjs && node tests/lead.mjs && node tests/decoration.mjs"
   }
 }
