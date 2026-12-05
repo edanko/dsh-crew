@@ -90,6 +90,7 @@ window.__ModuleLoader__.load({
       'field.notesHint': 'Injected into this member’s next work.',
       'field.skills': 'Skills handbook',
       'field.skillsHint': 'Practices this member follows.',
+      'field.member': 'Member',
       'field.title': 'Title',
       'field.workBrief': 'Brief',
       'field.workBriefHint': 'Complete and self-contained.',
@@ -213,6 +214,7 @@ window.__ModuleLoader__.load({
       'field.notesHint': 'Добавляются в следующую работу участника.',
       'field.skills': 'Справочник навыков',
       'field.skillsHint': 'Практики, которых придерживается участник.',
+      'field.member': 'Участник',
       'field.title': 'Название',
       'field.workBrief': 'Бриф',
       'field.workBriefHint': 'Полный и самодостаточный.',
@@ -648,7 +650,7 @@ window.__ModuleLoader__.load({
       const [title, setTitle] = useState('')
       const [brief, setBrief] = useState('')
       return h('div', { className: 'cr-form' },
-        h(Field, { label: t('action.members') },
+        h(Field, { label: t('field.member') },
           h(Select, { value: memberId, onChange: (e) => setMemberId(e.target.value) },
             data.members.filter((m) => !m.archived).map((m) => h('option', { key: m.id, value: m.id }, m.name)))),
         h(Field, { label: t('field.title') }, h(Input, { value: title, onChange: (e) => setTitle(e.target.value) })),
