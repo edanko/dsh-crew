@@ -8,6 +8,9 @@ const created = []
 const renamed = []
 const decorated = []
 const restrictions = []
+const archived = []
+const listed = []
+let oldArchived = false
 const guards = []
 let resolvePreset = PRESET
 
@@ -49,6 +52,9 @@ const ctx = {
   get(name) {
     if (name === 'workspaceRegistry') {
       return {
+        archivedSessionIds: archived,
+        list: () => [{ id: 'ws-existing', sessionIds: listed }],
+        get: () => ({ id: 'ws-existing', sessionIds: listed, attachSession: async (id) => { listed.push(id) } }),
         resolveByPath: async (path) => ({ id: 'ws-existing', path }),
         create: async (path) => ({ id: 'ws-new', path }),
       }
@@ -93,6 +99,7 @@ assert.equal(await sessions.ensureLead(), agent)
 
 // Fresh instance, stored session on a foreign preset: a new session is created.
 resolvePreset = 'standard'
+oldArchived = false
 const store2 = fakeStore({ lead: { sessionId: 'old-session' }, settings: {}, work: [] })
 const sessions2 = new Sessions({ ctx, config: { stateDir: '/tmp', leadPreset: PRESET, memberPreset: 'standard', subagentProvider: 'spawn' }, store: store2, crew, log: { warn: () => {} } })
 sessions2.storeSettings = () => resolveSettings(store2.state.settings)
@@ -104,5 +111,19 @@ assert.equal(created.length, 1)
 assert.equal(store2.state.lead.sessionId, agent2.id)
 assert.equal(store.state.lead.agentPreset, PRESET)
 assert.equal(store2.state.lead.agentPreset, PRESET)
+
+// Stored Lead is archived: it must be replaced, not reused.
+listed.splice(0, listed.length, 'session-archived')
+archived.splice(0, archived.length, 'session-archived')
+resolvePreset = PRESET
+const store3 = fakeStore({ lead: { sessionId: 'session-archived', agentPreset: PRESET }, settings: {}, work: [] })
+const sessions3 = new Sessions({ ctx, config: { stateDir: '/tmp', leadPreset: PRESET, memberPreset: 'standard', subagentProvider: 'spawn' }, store: store3, crew, log: { warn: () => {} } })
+sessions3.storeSettings = () => resolveSettings(store3.state.settings)
+sessions3.toolsFactory = () => []
+created.length = 0
+const agent3 = await sessions3.ensureLead()
+assert.notEqual(agent3.id, 'session-archived')
+assert.equal(created.length, 1)
+assert.equal(store3.state.lead.sessionId, agent3.id)
 
 console.log('lead: ok')

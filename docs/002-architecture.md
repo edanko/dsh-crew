@@ -20,8 +20,14 @@ Crew is a DSH bundle with two halves and no build step.
   `resolveByPath`) supplies `workspaceId`, and `sessionController.create({ sessionId, workspaceId,
   agentPreset: 'dsh-crew-lead' })` creates it. A session created without a Workspace is unassigned,
   and opening it falls through to DSH's "choose workspace" flow, which creates a different session.
-  It is renamed **Crew Lead** after it resolves. Its tools and prompt section are registered on
-  `agent/created` (and on `resolveAgent`) for that exact session id and preset.
+  The session is attached to the Workspace explicitly, then renamed **Crew Lead**.
+- A stored Lead is reused only while it is still usable: `workspaceRegistry.archivedSessionIds` must
+  not contain it, and some Workspace's `sessionIds` must contain it. An archived Lead, or one whose
+  Workspace was deleted, resolves and matches its preset but opens as an unassigned chat, so it is
+  replaced. `POST /api/crew/lead` revalidates with `ensureLead({ refresh: true })` instead of trusting
+  a cached agent, so archiving the Lead from the sidebar is enough to get a new one.
+- Decoration keys on the preset as well as the stored id (`isLead`): any session created under
+  `dsh-crew-lead` — including one picked from the preset picker — becomes a working Lead.
 - The `dsh-crew-lead` preset is declared in this bundle's patch: persona, instructions, time,
   skills and compaction. It has **no shell, no editor and no file access**.
 - On top of that, `decorate` installs `tools.restrict({ allow: LEAD_GLOBAL_TOOLS })` for the Lead.

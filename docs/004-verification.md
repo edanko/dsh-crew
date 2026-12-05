@@ -79,6 +79,18 @@ and that `mcp__kartta__grep` and `bash` are denied by the guard. The same shape 
 `dsh-superagent`: `restrict({ allow: [...] })` naming only global tools plus
 `guard(execution => …)`, with `complete: true` on its orchestrator prompt section.
 
+## Archived Lead
+
+The panel kept returning `session-0acca773…` after it was archived: `ensureLead` checked only that the
+session resolved and ran the Lead preset. An archived session satisfies both, but the client catalog
+does not list it, so opening it fell through and the person ended up in a plain `standard` session
+(`session-24f9442d…`). That session explains the "same problem": it was never the Lead, so it was
+never decorated, and it used Kartta/REA as any ordinary chat would.
+
+Reuse now also requires `!archivedSessionIds.includes(id)` and membership in a Workspace's
+`sessionIds`; otherwise a new Lead is created and attached. `tests/lead.mjs` covers the archived
+case. `POST /lead` revalidates on every call, so archiving the Lead while the plugin runs is enough.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:
