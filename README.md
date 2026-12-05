@@ -126,7 +126,8 @@ with its roles, each tab's content, and that the stylesheet uses host tokens onl
 toolchain installed it skips and says so; under CI it fails.
 
 CI runs on Node 22 and 24, and a second job checks the published tarball is complete — a file missing
-from `package.json`'s `files` breaks every install while the checkout still works.
+from `package.json`'s `files` breaks every install while the checkout still works. `main` requires
+those checks; force pushes and deletions are blocked.
 
 ## License
 

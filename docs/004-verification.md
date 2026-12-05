@@ -203,3 +203,22 @@ The running process still holds the pre-fix modules, so these were verified by t
 
 After `dsh web` restarts and the page is refreshed, open **Crew**, click **Open Lead**, and give it one
 task; that exercises the remaining paths end to end.
+
+## Repository
+
+Published as `github.com/edanko/dsh-crew` (MIT). CI runs on every push to `main` and every pull request:
+
+| Job | What it proves |
+|---|---|
+| `test (node 22)`, `test (node 24)` | the whole suite passes on both ends of the declared engine range |
+| `package contents` | every file the bundle loads survives `npm pack` — a file missing from `files` breaks every install while the checkout keeps working |
+
+`main` is protected with required status checks from those three jobs and a strict (up-to-date) branch
+requirement, force pushes and deletions blocked, and **Include administrators disabled** so the owner
+can still push directly. `delete_branch_on_merge` is on, so a merged pull request cleans up its branch.
+
+Renovate keeps the test toolchain and the workflow actions current, pins action digests, and groups
+routine minor and patch bumps.
+
+The panel test was flaky until it stopped sleeping: it waited a fixed 60 ms, which passed locally and
+failed on a slower CI runner. It now polls a named condition and reports which one timed out.
