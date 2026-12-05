@@ -79,5 +79,7 @@ const agent2 = await sessions2.ensureLead()
 assert.notEqual(agent2.id, 'old-session')
 assert.equal(created.length, 1)
 assert.equal(store2.state.lead.sessionId, agent2.id)
+assert.equal(store.state.lead.agentPreset, PRESET)
+assert.equal(store2.state.lead.agentPreset, PRESET)
 
 console.log('lead: ok')
