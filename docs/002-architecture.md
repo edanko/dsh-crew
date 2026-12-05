@@ -9,7 +9,8 @@ Crew is a DSH bundle with two halves and no build step.
 | `index.js` | Resolves the state directory, constructs the store, domain and sessions, installs listeners and routes |
 | `lib/store.js` | Reads and writes `state.json`; serialized mutations; bounded activity |
 | `lib/settings.js` | Defaults, merge and validation for panel settings |
-| `lib/crew.js` | The only writer of members, groups, work, notes and skills |
+| `lib/crew.js` | The only writer of members, groups, work, notes and skills; owns `workStage` |
+| `lib/prepare.js` | Runs the prepare command that makes an isolated directory usable |
 | `lib/sessions.js` | The Lead session, member child sessions, prompts, reports and permission presets |
 | `lib/tools.js` | The Lead's tools |
 | `lib/http.js` | Same-origin management API for the panel |
@@ -82,6 +83,21 @@ Every setting is read when it is used, not once at startup: models when a member
 (or reused), approval when a member session is decorated, isolation when a member directory is
 resolved, language and report style when a prompt is assembled, time zone when a schedule is created.
 There is no saved-but-unused setting.
+
+## Isolation
+
+`memberDir` resolves the directory; `prepareDirectory` makes it usable once. The prepare command runs
+with `sh` in the isolation root (`DSH_CREW_ROOT`), receives the execution variables, and must build the
+checkout in `$DSH_CREW_DIR`. Its success is measured by the directory, not the exit code: a command that
+exits 0 and leaves the directory empty is a failure, because the member would then work outside its
+isolation — the exact failure the feature exists to prevent. Ten-minute budget, matching the reference.
+
+## Questions
+
+`crew_report` takes an optional `question` with status `waiting`. It is stored as `work.attention`,
+shown with an answer box, and an answer is delivered to the same durable member session, clearing the
+attention and returning the work to `running`. One question at a time, one sentence, because several
+questions in prose are how attention gets spent twice.
 
 ## Why no Croner, no JSONL, no queue
 

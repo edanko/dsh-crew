@@ -104,6 +104,34 @@ try {
   assert.match(prompt, /crew_report/)
   assert.match(prompt, /Russian/)
 
+    // Answering a question resumes the work, and the stage says what it waits for.
+    {
+    const asked = crew.state.work[0]
+    crew.setWorkStatus(asked.id, 'waiting', { report: 'Need a branch name.', question: 'Which branch?' })
+    const questionAsked = crew.workItem(asked.id)
+    assert.equal(questionAsked.attention.question, 'Which branch?')
+
+    const stateCall = await call('GET', '/api/crew/state')
+    const row = stateCall.json.work.find((w) => w.id === asked.id)
+    assert.equal(row.stage, 'person/answer')
+    assert.equal(row.stageLabel, 'Awaiting answer')
+
+    let answered = null
+    sessions.answer = async (id, textValue) => {
+      answered = { id, text: textValue }
+      crew.updateWork(id, (w) => {
+        w.attention = null
+        w.status = 'running'
+      })
+      return crew.workItem(id)
+    }
+    const answerCall = await call('POST', '/api/crew/work', { action: 'answer', id: asked.id, text: 'Use main.' })
+    assert.equal(answerCall.status, 200, JSON.stringify(answerCall.json))
+    assert.deepEqual(answered, { id: asked.id, text: 'Use main.' })
+    assert.equal(crew.workItem(asked.id).attention, null)
+    assert.equal(crew.workItem(asked.id).status, 'running')
+  }
+
   console.log('host: ok')
 } finally {
   rmSync(dir, { recursive: true, force: true })

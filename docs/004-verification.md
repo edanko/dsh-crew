@@ -134,6 +134,24 @@ restriction naming only globals and a guard that refuses `mcp__kartta__grep` and
 mistake throws loudly; and that a failing restriction is recorded without taking the prompt or tools
 with it.
 
+## The v0.3 features
+
+`tests/workflow.mjs` covers the three adoptions from the reference design:
+
+- **Stages** — every status maps to one stage; `person/*` covers review, answer, blocked and failed;
+  `counts.needsPerson` equals the number of `person/*` rows; an answered question clears the stage.
+- **Questions** — a `waiting` report with a question stores `attention`, shows as `person/answer`,
+  and is cleared by an answer or the next running turn. `tests/host.mjs` drives the real route.
+- **Prepare command** — runs once in the isolation root with the execution variables, does nothing
+  when the directory already has content, reports a failing command's output, and treats a command
+  that leaves `$DSH_CREW_DIR` empty as a failure.
+
+The last rule came out of writing the test: the first version asserted a relative `echo > file` put a
+file in the member directory, and it did not — the command runs in the root. A command that exits 0
+without populating the directory would have left the member working outside its isolation, which is
+exactly the live failure this feature addresses (`rhodes-iae7` was empty while the member `cd`-ed into
+the repository 68 times).
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:

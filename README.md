@@ -28,7 +28,12 @@ up a newly added bundle. After the restart a **Crew** entry sits in the left sid
 1. Click **Crew**, then **Open Lead**.
 2. Ask for something a person would do: “Research three competitors and write a short brief.”
 3. The Lead hires a member (or reuses one), dispatches the work, and returns. Open the member's conversation from **Work → Open session** when you want the full trace.
-4. **Work → Needs you** lists finished work waiting for review, blocked work, and work that needs a decision. Open it, read the report, then **Done**, **Rerun**, or **Stop**.
+4. **Work → Needs you** lists the work waiting for you. The badge says what it waits for — *Awaiting
+   answer*, *Awaiting review*, *Blocked*, *Failed* — so the panel never asks you to interpret a
+   status code.
+5. When a member needs a decision it reports one concrete question, shown with an answer box on the
+   Overview and on the work itself. Answering sends it back to the same member and the work resumes;
+   you never have to open the session to answer.
 
 ## Settings
 
@@ -39,7 +44,7 @@ All settings live in the panel's **Settings** tab and apply without a restart:
 | Models | Default provider, model and reasoning effort for members |
 | Delegation | How many pieces of work run at once |
 | Approvals | Default permission preset (`read-only`, `workspace-write`, `danger-full-access`) |
-| Isolation | `isolated` (a directory per member under `.dsh-crew/work`), `shared` (the workspace), or `custom` (a root you choose) |
+| Isolation | `isolated` (a directory per member under `.dsh-crew/work`), `shared` (the workspace), or `custom` (a root you choose), plus a **prepare command** run once in an empty member directory |
 | Lead | Persona and standing brief added to the Lead's prompt |
 | Schedules | The time zone used to fill `DTSTART` when a rule does not name one |
 | Memory | Character limits for notes, skills and the activity ledger |
@@ -47,6 +52,31 @@ All settings live in the panel's **Settings** tab and apply without a restart:
 | Reports | How much the Lead says in a report |
 
 Each member can override the provider, model, reasoning effort, directory and approval policy. Empty means inherit.
+
+## Isolation and the prepare command
+
+A member gets its own directory, but an empty directory is not isolation: a member asked to change a
+repository will either work elsewhere or fail. Set **Settings → Isolation → Prepare command** to
+populate it once, before the member's first dispatch:
+
+```sh
+git worktree add "$DSH_CREW_DIR" -b "$DSH_CREW_MEMBER" HEAD
+```
+
+It runs with `sh` in the isolation root, with these variables, and has ten minutes:
+
+| Variable | Value |
+|---|---|
+| `DSH_CREW_DIR` | the member's directory — build the checkout here |
+| `DSH_CREW_MEMBER`, `DSH_CREW_MEMBER_ID` | the member's name and id |
+| `DSH_CREW_WORKSPACE` | the workspace the panel is working in |
+| `DSH_CREW_ROOT` | the isolation root, where the command runs |
+| `DSH_CREW_WORK`, `DSH_CREW_TITLE` | the work that triggered preparation |
+
+The command runs only when the directory is empty, so a prepared checkout is never rebuilt. A command
+that fails, times out, or succeeds without producing anything in `$DSH_CREW_DIR` fails the work and
+records its output — silence would mean the member works outside its isolation. A member can override
+the command in **Members → Edit**.
 
 ## Files on disk
 

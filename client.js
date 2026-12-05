@@ -37,18 +37,19 @@ window.__ModuleLoader__.load({
       return `${Math.floor(diff / 86_400_000)}d`
     }
 
-    const STATUS_TONE = {
-      queued: 'idle',
-      running: 'run',
-      waiting: 'warn',
-      review: 'warn',
-      done: 'ok',
-      blocked: 'err',
-      failed: 'err',
-      cancelled: 'idle',
+    // One tone per stage, so every view colours the same state the same way.
+    const STAGE_TONE = {
+      'person/answer': 'warn',
+      'person/review': 'warn',
+      'person/blocked': 'err',
+      'person/failed': 'err',
+      'working/queued': 'idle',
+      working: 'run',
+      ended: 'idle',
     }
 
-    const NEEDS_YOU = new Set(['review', 'blocked', 'waiting'])
+    const needsPerson = (work) => typeof work?.stage === 'string' && work.stage.startsWith('person/')
+    const stageLabel = (work) => work?.stageLabel || work?.stage || work?.status || ''
 
     // ------------------------------------------------------------------- atoms
 
@@ -66,8 +67,43 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Badge({ status, children }) {
-      return h('span', { className: `crew-badge crew-badge--${STATUS_TONE[status] || 'idle'}` }, children || status)
+    /** The stage a piece of work is in, said the same way everywhere. */
+    function Badge({ work, stage }) {
+      const value = stage || work?.stage || 'ended'
+      return h('span', { className: `crew-badge crew-badge--${STAGE_TONE[value] || 'idle'}` }, stage ? value : stageLabel(work))
+    }
+
+    /** The one question a piece of work waits on, with the box that answers it. */
+    function Question({ work, act, onError }) {
+      const [answer, setAnswer] = useState('')
+      const question = work?.attention?.question
+      if (!question) return null
+      const submit = async () => {
+        if (!answer.trim()) return
+        try {
+          await act('/work', { action: 'answer', id: work.id, text: answer })
+          setAnswer('')
+        } catch (error) {
+          onError?.(error)
+        }
+      }
+      return h('div', { className: 'crew-question' },
+        h('div', { className: 'crew-question-text' }, question),
+        h('div', { className: 'crew-row' },
+          h(Input, {
+            value: answer,
+            onChange: (event) => setAnswer(event.target.value),
+            placeholder: 'Your answer…',
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault()
+                submit()
+              }
+            },
+          }),
+          h(Btn, { tone: 'primary', disabled: !answer.trim(), onClick: submit }, 'Answer'),
+        ),
+      )
     }
 
     function Field({ label, hint, children }) {
@@ -198,9 +234,9 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------------------ views
 
-    function Overview({ data, act, openSession, select }) {
-      const needs = data.work.filter((w) => NEEDS_YOU.has(w.status))
-      const active = data.work.filter((w) => w.status === 'running' || w.status === 'queued')
+    function Overview({ data, act, openSession }) {
+      const needs = data.work.filter(needsPerson)
+      const active = data.work.filter((w) => w.stage === 'working' || w.stage === 'working/queued')
       const memberName = (id) => data.members.find((m) => m.id === id)?.name || 'former member'
       return h('div', { className: 'crew-stack' },
         data.debug?.lastError
@@ -215,8 +251,9 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'crew-title' }, work.title),
                     h('div', { className: 'crew-muted' }, `${memberName(work.memberId)} · ${when(work.updatedAt)}`),
                   ),
-                  h(Badge, { status: work.status }),
+                  h(Badge, { work }),
                 ),
+                h(Question, { work, act }),
                 work.report ? h('p', { className: 'crew-prose crew-clamp' }, work.report) : null,
                 h('div', { className: 'crew-row crew-row--end' },
                   h(Btn, { onClick: () => openSession(work.sessionId) }, 'Open session'),
@@ -232,7 +269,7 @@ window.__ModuleLoader__.load({
           active.length
             ? active.map((work) => h('div', { key: work.id, className: 'crew-line' },
                 h('span', { className: 'crew-line-main' }, work.title),
-                h(Badge, { status: work.status }),
+                h(Badge, { work }),
                 h('span', { className: 'crew-muted' }, memberName(work.memberId)),
               ))
             : h('p', { className: 'crew-muted' }, 'Nothing is running.'),
@@ -340,7 +377,7 @@ window.__ModuleLoader__.load({
                   ? feed.map((w) => h('article', { key: w.id, className: 'crew-card' },
                       h('div', { className: 'crew-row crew-row--between' },
                         h('div', null, h('div', { className: 'crew-title' }, w.title), h('div', { className: 'crew-muted' }, `${data.members.find((m) => m.id === w.memberId)?.name || 'former member'} · ${when(w.updatedAt)}`)),
-                        h(Badge, { status: w.status }),
+                        h(Badge, { work: w }),
                       ),
                       w.report ? h('p', { className: 'crew-prose crew-clamp' }, w.report) : null,
                       h('div', { className: 'crew-row crew-row--end' }, h(Btn, { onClick: () => openSession(w.sessionId) }, 'Open session')),
@@ -382,11 +419,11 @@ window.__ModuleLoader__.load({
       const [selectedId, setSelectedId] = useState('')
       const [filter, setFilter] = useState('all')
       const memberName = (id) => data.members.find((m) => m.id === id)?.name || 'former member'
-      const work = data.work.filter((w) => filter === 'all' || (filter === 'needs' ? NEEDS_YOU.has(w.status) : w.status === filter))
+      const work = data.work.filter((w) => filter === 'all' || (filter === 'needs' ? needsPerson(w) : w.stage === filter))
       const selected = data.work.find((w) => w.id === selectedId)
       return h('div', { className: 'crew-stack' },
         h('div', { className: 'crew-row crew-row--between' },
-          h('div', { className: 'crew-row crew-chips' }, ['all', 'needs', 'running', 'done', 'failed'].map((f) =>
+          h('div', { className: 'crew-row crew-chips' }, ['all', 'needs', 'working', 'ended'].map((f) =>
             h('button', { key: f, type: 'button', className: `crew-chipbtn${filter === f ? ' is-on' : ''}`, onClick: () => setFilter(f) }, f),
           )),
           h(Btn, { onClick: () => setCreating((v) => !v) }, creating ? 'Close' : 'New work'),
@@ -401,7 +438,7 @@ window.__ModuleLoader__.load({
                 onClick: () => setSelectedId(w.id),
               },
                 h('span', { className: 'crew-workrow-main' }, h('span', { className: 'crew-title' }, w.title), h('span', { className: 'crew-muted' }, `${memberName(w.memberId)} · ${when(w.updatedAt)}`)),
-                h(Badge, { status: w.status }),
+                h(Badge, { work: w }),
               ))
             : h('p', { className: 'crew-muted' }, 'No work here.'),
         ),
@@ -409,8 +446,9 @@ window.__ModuleLoader__.load({
           ? h('article', { className: 'crew-card' },
               h('div', { className: 'crew-row crew-row--between' },
                 h('div', null, h('div', { className: 'crew-title' }, selected.title), h('div', { className: 'crew-muted' }, `${memberName(selected.memberId)} · ${when(selected.updatedAt)}`)),
-                h(Badge, { status: selected.status }),
+                h(Badge, { work: selected }),
               ),
+              h(Question, { work: selected, act, onError }),
               h('p', { className: 'crew-prose' }, selected.brief),
               selected.report ? h('p', { className: 'crew-prose crew-report' }, selected.report) : null,
               selected.supplements?.length ? h('details', { className: 'crew-details' },
@@ -454,7 +492,11 @@ window.__ModuleLoader__.load({
       ]],
       ['delegation', 'Delegation', [['maxParallel', 'Max parallel work', 'number']]],
       ['approvals', 'Approvals', [['default', 'Default policy', 'select', ['workspace-write', 'read-only', 'danger-full-access']]]],
-      ['isolation', 'Isolation', [['mode', 'Mode', 'select', ['isolated', 'shared', 'custom']], ['root', 'Root directory', 'text', 'empty = inside .dsh-crew']]],
+      ['isolation', 'Isolation', [
+        ['mode', 'Mode', 'select', ['isolated', 'shared', 'custom']],
+        ['root', 'Root directory', 'text', 'empty = inside .dsh-crew'],
+        ['prepare', 'Prepare command', 'area', 'Runs once in an empty member directory, e.g. git worktree add "$DSH_CREW_DIR" -b "$DSH_CREW_MEMBER" HEAD'],
+      ]],
       ['lead', 'Lead', [['persona', 'Persona', 'area'], ['brief', 'Standing brief', 'area']]],
       ['schedule', 'Schedules', [['timeZone', 'Time zone', 'text', 'IANA, e.g. Europe/Moscow']]],
       ['memory', 'Memory', [['notesMaxChars', 'Notes limit', 'number'], ['skillsMaxChars', 'Skills limit', 'number'], ['activityMax', 'Activity records', 'number']]],
@@ -682,6 +724,8 @@ window.__ModuleLoader__.load({
 .crew-error{border:1px solid var(--crew-err);color:var(--crew-err);border-radius:8px;margin:12px 20px 0;padding:8px 10px;font-size:12.5px}
 .crew-toast{position:absolute;right:16px;bottom:16px;background:var(--crew-layer2);border:1px solid var(--crew-border2);border-radius:8px;padding:8px 10px;font-size:12.5px;max-width:320px}
 .crew-savebar{padding-top:4px}
+.crew-question{border:1px solid var(--crew-warn);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;background:transparent}
+.crew-question-text{font-weight:500;line-height:1.4}
 .crew-root{position:relative}
 @media (max-width:760px){.crew-split{grid-template-columns:1fr}}
 `
