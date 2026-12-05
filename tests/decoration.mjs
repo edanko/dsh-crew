@@ -73,11 +73,11 @@ function fakeTools({ failRestrict = false } = {}) {
   }
 }
 
-function fakeAgent({ id = 'session-lead', preset = PRESET, tools = fakeTools() } = {}) {
+function fakeAgent({ id = 'session-lead', preset = PRESET, tools = fakeTools(), header = {} } = {}) {
   const sections = []
   return {
     id,
-    session: { id, header: { agentPreset: preset }, deriveMessages: () => [] },
+    session: { id, header: { agentPreset: preset, ...header }, deriveMessages: () => [] },
     ctx: {
       tools,
       systemPrompt: {
@@ -201,7 +201,7 @@ function harness({ state = { lead: { sessionId: '' }, settings: {}, work: [] }, 
   sessions.crew.state = { ...store.state, work: [work] }
   sessions.crew.workForSession = (id) => (id === 'session-m' ? work : undefined)
   sessions.crew.member = () => ({ id: 'mem_1', name: 'Scout', approval: '' })
-  const member = fakeAgent({ id: 'session-m', preset: 'standard' })
+  const member = fakeAgent({ id: 'session-m', preset: 'standard', header: { origin: 'subagent', delegationDepth: 1, parentSession: 'session-lead' } })
   sessions.decorate(member)
   assert.ok(member.tools.own.has('crew_report'), 'members report through their own tool')
   assert.equal(member.sections.length, 0, 'members get no Crew prompt section')
@@ -218,7 +218,7 @@ console.log('decoration: ok')
   sessions.ctx.get = (name) => (name === 'permissionPresets' ? { set: (session, preset) => applied.push([session.id, preset]) } : undefined)
   sessions.crew.workForSession = (id) => (id === 'session-approval' ? work : undefined)
   sessions.crew.member = () => ({ id: 'mem_a', name: 'Scout', approval: 'danger-full-access' })
-  const member = fakeAgent({ id: 'session-approval', preset: 'standard' })
+  const member = fakeAgent({ id: 'session-approval', preset: 'standard', header: { origin: 'subagent', delegationDepth: 1 } })
   sessions.decorate(member)
   assert.deepEqual(applied, [['session-approval', 'danger-full-access']], 'the member preset is applied')
   assert.ok(member.tools.own.has('crew_report'))
@@ -226,8 +226,31 @@ console.log('decoration: ok')
   applied.length = 0
   sessions.decorated.clear()
   sessions.crew.member = () => ({ id: 'mem_a', name: 'Scout', approval: '' })
-  sessions.decorate(fakeAgent({ id: 'session-approval', preset: 'standard' }))
+  sessions.decorate(fakeAgent({ id: 'session-approval', preset: 'standard', header: { origin: 'subagent', delegationDepth: 1 } }))
   assert.deepEqual(applied, [['session-approval', 'workspace-write']])
+}
+
+// --- A dispatched child is decorated at creation, before its work record exists. --------------
+// The child takes its first turn before `startActivation` returns, so a work-keyed check would
+// register `crew_report` one request too late.
+{
+  const { sessions, store } = harness()
+  store.state.lead.sessionId = 'session-lead'
+  sessions.crew.state = { ...store.state, work: [] }
+  sessions.crew.workForSession = () => undefined
+  const child = fakeAgent({ id: 'child-1', preset: 'standard', header: { origin: 'subagent', delegationDepth: 1, parentSession: 'session-lead' } })
+  sessions.decorate(child)
+  assert.ok(child.tools.own.has('crew_report'), 'crew_report exists for the very first request')
+
+  // A nested subagent of a member is left alone.
+  const nested = fakeAgent({ id: 'grandchild', preset: 'standard', header: { origin: 'subagent', delegationDepth: 2, parentSession: 'child-1' } })
+  sessions.decorate(nested)
+  assert.ok(!nested.tools.own.has('crew_report'), 'a member’s own subagents keep their tools')
+
+  // Unrelated sessions are never touched.
+  const other = fakeAgent({ id: 'session-other', preset: 'standard' })
+  sessions.decorate(other)
+  assert.equal(other.tools.own.size, 0)
 }
 
 console.log('decoration: ok (approval)')
