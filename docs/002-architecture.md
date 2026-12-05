@@ -1,0 +1,56 @@
+# 002 Architecture
+
+Crew is a DSH bundle with two halves and no build step.
+
+## Host half
+
+| Module | Responsibility |
+|---|---|
+| `index.js` | Resolves the state directory, constructs the store, domain and sessions, installs listeners and routes |
+| `lib/store.js` | Reads and writes `state.json`; serialized mutations; bounded activity |
+| `lib/settings.js` | Defaults, merge and validation for panel settings |
+| `lib/crew.js` | The only writer of members, groups, work, notes and skills |
+| `lib/sessions.js` | The Lead session, member child sessions, prompts, reports and permission presets |
+| `lib/tools.js` | The Lead's tools |
+| `lib/http.js` | Same-origin management API for the panel |
+
+### Sessions
+
+- The Lead is created with `ctx.sessionController.create({ cwd, agentPreset })` and resolved with `resolveAgent`. Its tools and prompt section are registered in `agent/created` for that exact session id.
+- A member runs as a continuable child: the first dispatch calls `ctx.subagents.startActivation({ provider, name, prompt, parent: lead, cwd, agentOptions })`; later dispatches call `ctx.subagents.sendMessage(lead, member.sessionId, …)`.
+- The member's last assistant message is kept on `turn/end` if no report tool call arrived, so a report is never lost.
+- A member calls `crew_report` to settle its work early with `done`, `blocked` or `waiting`.
+
+### Permissions
+
+Each member session gets the permission preset from the member, or the default from settings, through `ctx.permissionPresets.set(agent.session, preset)`. That is the real approval and sandbox boundary. The directory is isolation, not security.
+
+## Client half
+
+`client.js` registers a sidebar entry and a `main` panel. It polls `GET /api/crew/state` every four seconds. Opening a conversation calls `ctx.uiWorkspace.openSession(sessionId)` after refreshing the session catalog; the conversation itself is the native DSH chat.
+
+## API
+
+| Route | Purpose |
+|---|---|
+| `GET /api/crew/state[?models=1]` | The whole panel view |
+| `POST /api/crew/lead` | Ensure and return the Lead session |
+| `POST /api/crew/member` | `add`, `update`, `archive` |
+| `POST /api/crew/group` | `add`, `update`, `remove` |
+| `POST /api/crew/work` | `dispatch`, `supplement`, `rerun`, `stop`, `settle` |
+| `POST /api/crew/message` | Steer a member's session |
+| `POST /api/crew/note` | Save notes and skills |
+| `POST /api/crew/settings` | Merge a settings patch |
+
+Every request must carry `x-crew: 1` and come from the serving origin.
+
+## Settings that change behavior
+
+Every setting is read when it is used, not once at startup: models when a member session is created
+(or reused), approval when a member session is decorated, isolation when a member directory is
+resolved, language and report style when a prompt is assembled, time zone when a schedule is created.
+There is no saved-but-unused setting.
+
+## Why no Croner, no JSONL, no queue
+
+DSH already has durable sessions, a scheduler, approvals and a session log. Crew's only durable state is the small JSON record that the panel edits. A restart loses nothing that matters; a missing report is recovered from the session's last assistant message.
