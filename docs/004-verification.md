@@ -162,7 +162,9 @@ Two fixes:
   describes a current problem rather than the last one ever seen;
 - the panel shows the failure's age, `Plugin error — approval (2h ago): …`, which makes a stale record
   visible instead of authoritative. The message no longer repeats the step name, which the panel
-  already prints.
+  already prints;
+- a record written by a **previous process** is dropped at startup, because it describes a build that
+  is no longer running. Decoration re-records anything still broken.
 
 `tests/decoration.mjs` covers both directions: a throwing approval step records, and the same step
 succeeding later clears it.
