@@ -59,11 +59,25 @@ correct; the tool surface was the problem.
 The first fix removed the shell; the second live session (`session-bd39535f…`) then spent its turn
 reading eight files with `read`/`grep` and never dispatched. Reading is doing the work.
 
-The Lead now runs with `tools.restrict({ allow: LEAD_TOOLS })` where the list is only the crew
-tools, `skill` and `ask_user_question`; the preset mounts no filesystem, shell, todo or web. Its
-prompt says reading the project is the member's job and names the workspace. `tests/lead.mjs`
-asserts the restriction includes `crew_dispatch` and excludes `bash`, `edit`, `write`, `read`,
-`grep`, `glob`, `read_image` and `tool_call`.
+The first attempt at that fix broke decoration entirely: `tools.restrict({ allow: [...crew tools] })`
+throws because an `allow` list may name only tools known to the scope chain, and crew tools are the
+agent's own registrations. The exception reached the decoration catch, which disposed the prompt
+section and the crew tools; the session (`session-0acca773…`) consequently had no `[Crew]` and no
+`crew_*` tools at all, only the profile's 303 global tools.
+
+The Lead now runs with:
+
+- a preset with no filesystem, shell, todo or web;
+- `tools.restrict({ allow: ['skill', 'ask_user_question'] })`, naming only global/preset tools, with
+  a retry that drops a name the profile does not have;
+- a `tools.guard` that denies every call outside `LEAD_TOOLS`, so a tool registered after decoration
+  is still refused;
+- a `complete: true` prompt section, so Kartta/REA/Mnemon prompt guidance does not survive.
+
+`tests/lead.mjs` asserts the allow list names no crew tool, that `crew_dispatch` is guarded through,
+and that `mcp__kartta__grep` and `bash` are denied by the guard. The same shape is used by
+`dsh-superagent`: `restrict({ allow: [...] })` naming only global tools plus
+`guard(execution => …)`, with `complete: true` on its orchestrator prompt section.
 
 ## Pending the restart
 

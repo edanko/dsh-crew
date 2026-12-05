@@ -8,6 +8,7 @@ const created = []
 const renamed = []
 const decorated = []
 const restrictions = []
+const guards = []
 let resolvePreset = PRESET
 
 function fakeStore(state) {
@@ -28,7 +29,16 @@ function fakeAgent(id, preset) {
     ctx: {
       tools: {
         register: (tool) => { decorated.push(tool.name); return () => {} },
-        restrict: (restriction) => { restrictions.push(restriction); return () => {} },
+        restrict: (restriction) => {
+          if (restriction.allow?.includes('ask_user_question') && !restriction.settled) {
+            // Model the real rule: an allow list may name only global tools.
+            throw new Error('tools.restrict() names unknown global tool "ask_user_question"; known global tools: skill, bash')
+          }
+          restrictions.push({ ...restriction, settled: true })
+          return () => {}
+        },
+        guard: (guard) => { guards.push(guard); return () => {} },
+        definitions: () => [{ name: 'skill' }, { name: 'ask_user_question' }, { name: 'bash' }],
       },
       systemPrompt: { section: () => () => {} },
     },
@@ -68,10 +78,15 @@ assert.equal(created[0].workspaceId, 'ws-existing')
 assert.equal(created[0].cwd, undefined)
 assert.deepEqual(renamed.at(-1), { sessionId: created[0].sessionId, title: 'Crew Lead' })
 assert.ok(decorated.includes('crew_members'))
-assert.ok(restrictions.some((r) => Array.isArray(r.allow) && r.allow.includes('crew_dispatch')))
+assert.ok(restrictions.every((r) => !r.allow.some((name) => name.startsWith('crew_'))), 'crew tools are scope-own and must not be named in restrict.allow')
 for (const name of ['bash', 'edit', 'write', 'read', 'grep', 'glob', 'read_image', 'tool_call']) {
-  assert.ok(!restrictions.at(-1).allow.includes(name), `Lead must not have ${name}`)
+  assert.ok(!restrictions.at(-1).allow.includes(name), `Lead must not allow ${name}`)
 }
+assert.deepEqual(restrictions.at(-1).allow, ['skill'])
+const guard = guards.at(-1)
+assert.equal(guard({ name: 'crew_dispatch' }), undefined)
+assert.match(guard({ name: 'mcp__kartta__grep' }), /dispatch/i)
+assert.match(guard({ name: 'bash' }), /dispatch/i)
 
 // A stored session on another preset is replaced rather than reused.
 assert.equal(await sessions.ensureLead(), agent)

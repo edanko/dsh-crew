@@ -24,10 +24,17 @@ Crew is a DSH bundle with two halves and no build step.
   `agent/created` (and on `resolveAgent`) for that exact session id and preset.
 - The `dsh-crew-lead` preset is declared in this bundle's patch: persona, instructions, time,
   skills and compaction. It has **no shell, no editor and no file access**.
-- On top of that, `decorate` installs `tools.restrict({ allow: LEAD_TOOLS })` for the Lead: the crew
-  tools, `skill` and `ask_user_question`. The Lead cannot read a file, run a command, browse the web,
-  edit, write, or reach the generic `tool_call` bridge or the profile's MCP tools, so dispatching is
-  the only way it can act.
+- On top of that, `decorate` installs `tools.restrict({ allow: LEAD_GLOBAL_TOOLS })` for the Lead.
+  Two API rules matter here:
+  - `allow` may name only tools known to the scope chain (global or preset-inherited). Crew's own
+    tools are registered on `agent.ctx`, so they are **exempt** and must not be listed. Naming them
+    makes `restrict` throw, and a thrown `restrict` in the decoration catch disposes the Lead's
+    prompt section and tools with it.
+  - `restrict` only trims what is visible at that moment. A plugin that registers a tool later would
+    slip past it, so a `tools.guard` enforces `LEAD_TOOLS` at execution time as well.
+- The Lead's prompt section sets `complete: true`, as superagent's orchestrator does. Without it,
+  every connected plugin's prompt text (Kartta, REA, Mnemon, tool-search) stays in the system prompt
+  and keeps describing tools the Lead no longer has.
 
   This is deliberate. A Lead that can code does the work itself — the first live session proved it,
   calling `bash` and `read` for 15 steps and never dispatching.
