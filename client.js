@@ -247,9 +247,13 @@ window.__ModuleLoader__.load({
       const [selectedId, setSelectedId] = useState('')
       const selected = data.members.find((m) => m.id === selectedId) || data.members[0]
       const save = async (id, form) => {
-        if (id) await act('/member', { action: 'update', id, ...form })
-        else await act('/member', { action: 'add', ...form })
-        setHiring(false)
+        try {
+          if (id) await act('/member', { action: 'update', id, ...form })
+          else await act('/member', { action: 'add', ...form })
+          setHiring(false)
+        } catch {
+          /* the panel reports it */
+        }
       }
       return h('div', { className: 'crew-split' },
         h('aside', { className: 'crew-list' },
@@ -290,13 +294,72 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function Groups({ data, act, openSession, onError }) {
+      const [selectedId, setSelectedId] = useState('')
+      const [name, setName] = useState('')
+      const group = data.groups.find((g) => g.id === selectedId) || data.groups[0]
+      const members = group ? data.members.filter((m) => m.groupId === group.id) : []
+      const feed = group ? data.work.filter((w) => w.groupId === group.id).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 50) : []
+      const add = async () => {
+        if (!name.trim()) return
+        try {
+          await act('/group', { action: 'add', name })
+          setName('')
+        } catch {
+          /* the panel reports it */
+        }
+      }
+      return h('div', { className: 'crew-split' },
+        h('aside', { className: 'crew-list' },
+          h('strong', null, 'Groups'),
+          data.groups.map((g) => h('button', {
+            key: g.id,
+            type: 'button',
+            className: `crew-listrow${group?.id === g.id ? ' is-on' : ''}`,
+            onClick: () => setSelectedId(g.id),
+          }, h('span', { className: 'crew-listrow-name' }, g.name), h('span', { className: 'crew-muted' }, g.brief || ' '))),
+          h('div', { className: 'crew-row' },
+            h(Input, { value: name, onChange: (e) => setName(e.target.value), placeholder: 'New group' }),
+            h(Btn, { onClick: add, disabled: !name.trim() }, 'Add'),
+          ),
+        ),
+        h('div', { className: 'crew-detail' },
+          group
+            ? h(React.Fragment, null,
+                h('div', { className: 'crew-row crew-row--between' },
+                  h('div', null, h('div', { className: 'crew-title' }, group.name), h('div', { className: 'crew-muted' }, `${members.length} member${members.length === 1 ? '' : 's'}`)),
+                  h(Btn, { tone: 'danger', onClick: () => act('/group', { action: 'remove', id: group.id }) }, 'Remove'),
+                ),
+                group.brief ? h('p', { className: 'crew-prose' }, group.brief) : null,
+                h('div', { className: 'crew-chiplist' }, members.map((m) => h('span', { key: m.id, className: 'crew-chip' }, m.name))),
+                h('h3', { className: 'crew-h3' }, 'Merged feed'),
+                feed.length
+                  ? feed.map((w) => h('article', { key: w.id, className: 'crew-card' },
+                      h('div', { className: 'crew-row crew-row--between' },
+                        h('div', null, h('div', { className: 'crew-title' }, w.title), h('div', { className: 'crew-muted' }, `${data.members.find((m) => m.id === w.memberId)?.name || 'former member'} · ${when(w.updatedAt)}`)),
+                        h(Badge, { status: w.status }),
+                      ),
+                      w.report ? h('p', { className: 'crew-prose crew-clamp' }, w.report) : null,
+                      h('div', { className: 'crew-row crew-row--end' }, h(Btn, { onClick: () => openSession(w.sessionId) }, 'Open session')),
+                    ))
+                  : h('p', { className: 'crew-muted' }, 'Nothing in this group yet.'),
+              )
+            : h('p', { className: 'crew-muted' }, 'No groups yet. Create one, or give a member a group when you hire or edit it.'),
+        ),
+      )
+    }
+
     function NewWork({ data, act, onClose }) {
       const [memberId, setMemberId] = useState(data.members.filter((m) => !m.archived)[0]?.id || '')
       const [title, setTitle] = useState('')
       const [brief, setBrief] = useState('')
       const submit = async () => {
-        await act('/work', { action: 'dispatch', memberId, title, brief })
-        onClose()
+        try {
+          await act('/work', { action: 'dispatch', memberId, title, brief })
+          onClose()
+        } catch {
+          /* the panel reports it */
+        }
       }
       return h('div', { className: 'crew-card' },
         h(Field, { label: 'Member' }, h('select', { className: 'crew-input', value: memberId, onChange: (e) => setMemberId(e.target.value) },
@@ -452,6 +515,7 @@ window.__ModuleLoader__.load({
     const TABS = [
       ['overview', 'Overview'],
       ['members', 'Members'],
+      ['groups', 'Groups'],
       ['work', 'Work'],
       ['settings', 'Settings'],
     ]
@@ -492,6 +556,7 @@ window.__ModuleLoader__.load({
           throw err
         }
       }, [load])
+      const safe = (path, body) => act(path, body).catch(() => undefined)
 
       const openLead = useCallback(async () => {
         try {
@@ -523,11 +588,13 @@ window.__ModuleLoader__.load({
           !data
             ? h(Skeleton)
             : tab === 'overview'
-              ? h(Overview, { data, act, openSession })
+              ? h(Overview, { data, act: safe, openSession })
               : tab === 'members'
-                ? h(Members, { data, act, openSession, refresh: load, onError: (err) => flash(String(err?.message || err)) })
-                : tab === 'work'
-                  ? h(Work, { data, act, openSession, onError: (err) => flash(String(err?.message || err)) })
+                ? h(Members, { data, act: safe, openSession, refresh: load, onError: (err) => flash(String(err?.message || err)) })
+                : tab === 'groups'
+                  ? h(Groups, { data, act: safe, openSession, onError: (err) => flash(String(err?.message || err)) })
+                  : tab === 'work'
+                  ? h(Work, { data, act: safe, openSession, onError: (err) => flash(String(err?.message || err)) })
                   : h(Settings, { data, act, onError: (err) => flash(String(err?.message || err)) }),
         ),
         toast ? h('div', { className: 'crew-toast' }, toast) : null,

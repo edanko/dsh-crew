@@ -20,7 +20,8 @@ Requirements: DSH with the Web GUI, and `dsh` on your `PATH`.
 dsh plugin --profile web add link:/home/egor/src/dsh-crew
 ```
 
-Restart DSH if the plugin row does not appear. A **Crew** entry then sits in the left sidebar.
+Restart DSH. The bundle patch and the panel are read at startup, so a running process does not pick
+up a newly added bundle. After the restart a **Crew** entry sits in the left sidebar.
 
 ## First run
 
