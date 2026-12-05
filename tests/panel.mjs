@@ -100,6 +100,12 @@ root.render(React.createElement(main.component, { t: () => '' }))
 await settle()
 
 const text = () => document.body.textContent
+/** The declarations of one class rule from the panel stylesheet. */
+const cssRule = (name) => {
+  const sheet = document.querySelector('style[data-plugin="@local/dsh-crew"]')?.textContent ?? ''
+  const match = sheet.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))
+  return match ? match[1] : ''
+}
 const $ = (selector) => document.querySelector(selector)
 const $$ = (selector) => [...document.querySelectorAll(selector)]
 
@@ -117,9 +123,30 @@ assert.equal(tabs[0].getAttribute('aria-selected'), 'true')
 assert.equal(tabs[0].getAttribute('data-active'), 'true')
 assert.equal(tabs[1].getAttribute('tabindex'), '-1', 'unselected tabs are out of the tab order')
 
+// Tab semantics the host implements: ids, aria-controls, a labelled panel, arrow-key movement.
+assert.equal(tabs[0].id, 'cr-tab-overview')
+assert.equal(tabs[0].getAttribute('aria-controls'), 'cr-panel')
+const panel = $('[role="tabpanel"]')
+assert.equal(panel.id, 'cr-panel')
+assert.equal(panel.getAttribute('aria-labelledby'), 'cr-tab-overview')
+
 // Header and the "what needs me" summary come from the dictionary.
-assert.equal($('.cr-page-title').textContent, 'Crew')
-assert.match($('.cr-page-summary').textContent, /1 need you/)
+assert.equal($('.cr-title').textContent, 'Crew')
+assert.match($('.cr-summary').textContent, /1 need you/)
+
+// Layout matches the host's management pages: one scroll page, one centered bounded column,
+// and the tab strip inside it, so a wide panel does not leave a flush-left stack.
+const page = $('.cr-root')
+const column = $('.cr-column')
+assert.ok(page && column, 'the page and its column render')
+assert.equal(column.parentElement, page, 'the column is the page child that scrolls')
+assert.ok($('.cr-column > .cr-tabs'), 'the tab strip sits inside the centered column')
+assert.ok($('.cr-column > .cr-main'), 'the panel body sits inside the centered column')
+const columnCss = cssRule('cr-column')
+assert.match(columnCss, /max-width:\s*\d+px/)
+assert.match(columnCss, /margin:\s*0 auto/)
+assert.match(cssRule('cr-tabs'), /display:\s*flex/)
+assert.match(cssRule('cr-tab'), /height:\s*34px/)
 
 // The question a person must answer is on the page, with a control to answer it.
 assert.match(text(), /Which module path should I use\?/)
@@ -136,6 +163,12 @@ const click = async (index) => {
   assert.equal(strip.filter((tab) => tab.getAttribute('aria-selected') === 'true').length, 1, 'one selected tab')
   assert.equal(strip[index].getAttribute('aria-selected'), 'true')
 }
+// ArrowRight on the strip moves to the next tab and moves focus with it.
+tablist.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+await settle()
+assert.equal($$('[role="tab"]')[1].getAttribute('aria-selected'), 'true', 'ArrowRight selects the next tab')
+assert.equal($('[role="tabpanel"]').getAttribute('aria-labelledby'), 'cr-tab-members')
+
 await click(1)
 assert.match(text(), /Rhodes/, 'the members tab lists the roster')
 assert.match(text(), /Go engineer/)

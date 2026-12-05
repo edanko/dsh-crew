@@ -176,8 +176,11 @@ trusting the source:
 
 - the module registers one sidebar entry and one `main` panel, and its `inject` names only services;
 - the panel polls its state route and renders the root, header and summary from the dictionary;
+- the page is one scroll container holding one centred `max-width` column, and the tab strip and the
+  panel both sit inside it;
 - the tab strip is a labelled `role="tablist"` with five `role="tab"` buttons, one `aria-selected`,
-  and `tabindex=-1` on the rest;
+  `tabindex=-1` on the rest, ids with `aria-controls`, a panel labelled by the selected tab, and
+  ArrowRight moving the selection;
 - every tab renders its own content — the roster, the groups with their brief, the work board, the
   settings groups including the prepare command — and exactly one tab stays selected;
 - the question a piece of work waits on is on the page with its answer control;

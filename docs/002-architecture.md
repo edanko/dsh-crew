@@ -72,11 +72,16 @@ So the panel is built from five primitives that mirror the host's management pag
 
 | Primitive | Copied from |
 |---|---|
-| `Tabs` | Plugins settings section: a labelled `role="tablist"`, 13/20 labels, tertiary until active, a 2px underline, `tabindex=-1` on unselected tabs |
+| `Tabs` | Plugins settings section and dsh-superagent's page: a labelled `role="tablist"` whose tabs carry ids and `aria-controls`, one tab in the tab order, Left/Right/Home/End movement, and the panel labelled by the selected tab |
 | `Section` | Plugin Manager: a 14/22 title, a 12/18 count, an optional action |
 | `Row` | Plugin Manager cards: title 14/20, description 13/18 tertiary, a hover surface that reaches 8px past the content |
 | `Button`, `Input`, `Textarea`, `Select` | host measurement and the `--dsw-alias-button-*`, `--dsw-alias-interactive-*` and focus-ring tokens |
 | `Question` | the settings card fill and stroke tokens |
+
+The page layout is the host's too: one scroll container with `28px clamp(20px, 4vw, 48px)` padding,
+holding a single `max-width: 960px; margin: 0 auto` column that carries the heading, the tab strip and
+the panel. A wide panel therefore centres its content instead of leaving a flush-left stack, and the
+tab strip is flat — 20px gaps over a hairline rule, 34px tabs, the active one a raised chip.
 
 Two rules make it belong rather than merely resemble: the stylesheet references only host tokens —
 no literal colour, and no host value redefined — and every visible string goes through the Client

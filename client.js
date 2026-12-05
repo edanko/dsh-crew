@@ -381,16 +381,34 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'cr-skeleton', 'aria-hidden': 'true' })
     }
 
-    /** The host's tab strip: 13/20 labels, tertiary until active, a 2px underline on the active tab. */
+    /**
+     * The tab strip. Roles and keyboard behaviour follow the host's own settings tabs: one tab in the
+     * tab order, Left/Right move between them, Home/End jump to the ends.
+     */
     function Tabs({ items, value, onChange }) {
-      return h('div', { className: 'cr-tabs', role: 'tablist', 'aria-label': t('tabs.label') }, items.map(([id, label, dot]) =>
+      const index = Math.max(0, items.findIndex(([id]) => id === value))
+      const onKeyDown = (event) => {
+        const move = event.key === 'ArrowRight' ? (index + 1) % items.length
+          : event.key === 'ArrowLeft' ? (index - 1 + items.length) % items.length
+            : event.key === 'Home' ? 0
+              : event.key === 'End' ? items.length - 1
+                : undefined
+        if (move === undefined) return
+        event.preventDefault()
+        onChange(items[move][0])
+        const next = event.currentTarget.querySelectorAll('[role="tab"]')[move]
+        next?.focus()
+      }
+      return h('div', { className: 'cr-tabs', role: 'tablist', 'aria-label': t('tabs.label'), onKeyDown }, items.map(([id, label, dot]) =>
         h('button', {
           key: id,
+          id: `cr-tab-${id}`,
           type: 'button',
           role: 'tab',
           className: 'cr-tab',
           'data-active': value === id ? 'true' : undefined,
           'aria-selected': value === id,
+          'aria-controls': 'cr-panel',
           tabIndex: value === id ? 0 : -1,
           onClick: () => onChange(id),
         }, label, dot ? h('span', { className: 'cr-tab-dot', 'aria-hidden': 'true' }) : null)))
@@ -877,31 +895,32 @@ window.__ModuleLoader__.load({
       ]
 
       return h('div', { className: 'cr-root' },
-        h('header', { className: 'cr-page-head' },
-          h('div', { className: 'cr-page-heading' },
-            h('h1', { className: 'cr-page-title' }, t('app.title')),
-            summary ? h('p', { className: 'cr-page-summary' }, summary) : null),
-          h('div', { className: 'cr-inline' },
-            h(Button, { variant: 'primary', onClick: openLead }, t('action.openLead')),
-            h(Button, { onClick: () => { void load() } }, t('action.refresh')))),
-        h(Tabs, { items: tabs, value: tab, onChange: setTab }),
-        debug.lastError
-          ? h('div', { className: 'cr-banner', role: 'status' },
-              t('error.plugin', { where: debug.lastError.where, age: when(debug.lastError.at), message: debug.lastError.message }))
-          : null,
-        error ? h('div', { className: 'cr-banner' }, error) : null,
-        h('div', { className: 'cr-page-body' },
-          !data
-            ? h(Skeleton)
-            : tab === 'overview'
-              ? h(Overview, { data, act: safe, openSession })
-              : tab === 'members'
-                ? h(Members, { data, act: safe, openSession, onError: (err) => flash(String(err?.message || err)) })
-                : tab === 'groups'
-                  ? h(Groups, { data, act: safe, openSession })
-                  : tab === 'work'
-                    ? h(Work, { data, act: safe, openSession })
-                    : h(Settings, { data, act })),
+        h('div', { className: 'cr-column' },
+          h('header', { className: 'cr-head' },
+            h('div', { className: 'cr-heading' },
+              h('h1', { className: 'cr-title' }, t('app.title')),
+              summary ? h('p', { className: 'cr-summary' }, summary) : null),
+            h('div', { className: 'cr-inline' },
+              h(Button, { variant: 'primary', onClick: openLead }, t('action.openLead')),
+              h(Button, { onClick: () => { void load() } }, t('action.refresh')))),
+          h(Tabs, { items: tabs, value: tab, onChange: setTab }),
+          debug.lastError
+            ? h('div', { className: 'cr-banner', role: 'status' },
+                t('error.plugin', { where: debug.lastError.where, age: when(debug.lastError.at), message: debug.lastError.message }))
+            : null,
+          error ? h('div', { className: 'cr-banner' }, error) : null,
+          h('main', { id: 'cr-panel', role: 'tabpanel', 'aria-labelledby': `cr-tab-${tab}`, className: 'cr-main' },
+            !data
+              ? h(Skeleton)
+              : tab === 'overview'
+                ? h(Overview, { data, act: safe, openSession })
+                : tab === 'members'
+                  ? h(Members, { data, act: safe, openSession, onError: (err) => flash(String(err?.message || err)) })
+                  : tab === 'groups'
+                    ? h(Groups, { data, act: safe, openSession })
+                    : tab === 'work'
+                      ? h(Work, { data, act: safe, openSession })
+                      : h(Settings, { data, act }))),
         toast ? h('div', { className: 'cr-toast', role: 'status' }, toast) : null)
     }
 
@@ -920,84 +939,77 @@ window.__ModuleLoader__.load({
      * also defines — and measurements copied from the host's management pages.
      */
     const CSS = `
+/* The page scrolls; its content sits in a centered, bounded column — the layout the host's own
+   management pages and dsh-superagent both use, so a wide panel does not leave a flush-left stack. */
 .cr-root {
-  --cr-inset: clamp(20px, 4vw, 40px);
   position: relative;
-  display: flex;
-  flex-direction: column;
+  box-sizing: border-box;
   height: 100%;
   min-height: 0;
-  min-width: 0;
-  overflow: hidden;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 28px clamp(20px, 4vw, 48px) 0;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
   line-height: 20px;
 }
 .cr-root *, .cr-root *::before, .cr-root *::after { box-sizing: border-box; }
-
-.cr-page-head {
-  flex: none;
+.cr-column {
+  max-width: 960px;
+  margin: 0 auto;
+  padding-bottom: 48px;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px var(--cr-inset) 0;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
 }
-.cr-page-heading { min-width: 0; }
-.cr-page-title { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
-.cr-page-summary { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 
-/* The host's tab strip: 13/20 labels, tertiary until active, a 2px underline under the active tab. */
+.cr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.cr-heading { min-width: 0; }
+.cr-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.cr-summary { margin: 2px 0 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-tertiary); }
+
+/* A flat strip: 20px gaps, tabs 34px tall, the active tab a raised chip. */
 .cr-tabs {
-  flex: none;
   display: flex;
-  align-items: flex-end;
-  gap: 22px;
-  margin: 12px var(--cr-inset) 0;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  gap: 20px;
+  overflow-x: auto;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
 }
 .cr-tab {
-  position: relative;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 0;
-  padding: 7px 1px 9px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0.5px solid transparent;
+  border-radius: var(--dsw-radius-md);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
+  white-space: nowrap;
   cursor: pointer;
 }
-.cr-tab[data-active='true'] { color: var(--dsw-alias-label-primary); }
 @media (hover: hover) { .cr-tab:hover { color: var(--dsw-alias-label-primary); } }
-.cr-tab[data-active='true']::after,
-.cr-tab:focus-visible::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--dsw-alias-label-primary);
-  content: '';
-}
-.cr-tab:focus-visible {
-  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  outline-offset: 2px;
-  border-radius: 2px;
+.cr-tab[data-active='true'] {
   color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  background: var(--dsw-alias-bg-layer-3);
+  border-color: var(--dsw-alias-border-l3);
 }
+.cr-tab:focus-visible { outline: none; text-decoration: underline; text-underline-offset: 4px; }
 .cr-tab-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--dsw-alias-state-warn-primary); }
 
-.cr-page-body { flex: 1; min-height: 0; overflow: auto; padding: 20px var(--cr-inset) 32px; }
-.cr-stack { display: flex; flex-direction: column; gap: 28px; max-width: 860px; }
-.cr-section { display: flex; flex-direction: column; gap: 8px; }
-.cr-section-head { display: flex; align-items: center; gap: 8px; min-height: 22px; }
-.cr-section-title { flex: 1; margin: 0; font-size: 14px; line-height: 22px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cr-section-count { flex: none; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.cr-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.cr-stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.cr-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cr-section-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cr-section-title { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.cr-section-count { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--dsw-alias-label-caption); font-variant-numeric: tabular-nums; }
 .cr-section-action { flex: none; display: flex; align-items: center; gap: 4px; }
 
 .cr-row {
@@ -1006,7 +1018,7 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   gap: 12px;
   margin: 0 -8px;
-  padding: 8px;
+  padding: 10px 8px;
   border: 0;
   border-radius: var(--dsw-radius-lg);
   background: transparent;
@@ -1147,7 +1159,7 @@ window.__ModuleLoader__.load({
 
 .cr-banner {
   flex: none;
-  margin: 12px var(--cr-inset) 0;
+  margin: 0;
   padding: 8px 10px;
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-2);
@@ -1166,7 +1178,7 @@ window.__ModuleLoader__.load({
 
 .cr-toast {
   position: absolute;
-  right: var(--cr-inset);
+  right: clamp(20px, 4vw, 48px);
   bottom: 16px;
   max-width: 320px;
   padding: 8px 10px;
