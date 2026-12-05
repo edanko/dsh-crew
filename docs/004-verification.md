@@ -152,6 +152,21 @@ without populating the directory would have left the member working outside its 
 exactly the live failure this feature addresses (`rhodes-iae7` was empty while the member `cd`-ed into
 the repository 68 times).
 
+## A recorded failure must not outlive its cause
+
+The panel showed `approval: this.applyApproval is not a function` hours after the method was restored
+and hours after the checks passed, because `state.lastError` was written on failure and never cleared.
+Two fixes:
+
+- a step that succeeds clears a stored failure of the same name (`settle(where)`), so the record
+  describes a current problem rather than the last one ever seen;
+- the panel shows the failure's age, `Plugin error — approval (2h ago): …`, which makes a stale record
+  visible instead of authoritative. The message no longer repeats the step name, which the panel
+  already prints.
+
+`tests/decoration.mjs` covers both directions: a throwing approval step records, and the same step
+succeeding later clears it.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:

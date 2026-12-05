@@ -240,7 +240,7 @@ window.__ModuleLoader__.load({
       const memberName = (id) => data.members.find((m) => m.id === id)?.name || 'former member'
       return h('div', { className: 'crew-stack' },
         data.debug?.lastError
-          ? h('div', { className: 'crew-error' }, `Plugin error — ${data.debug.lastError.where}: ${data.debug.lastError.message}`)
+          ? h('div', { className: 'crew-error' }, `Plugin error — ${data.debug.lastError.where}${data.debug.lastError.at ? ` (${when(data.debug.lastError.at)} ago)` : ''}: ${data.debug.lastError.message}`)
           : null,
         h('section', { className: 'crew-section' },
           h('h2', { className: 'crew-h2' }, 'Needs you', needs.length ? h('span', { className: 'crew-muted' }, ` · ${needs.length}`) : null),

@@ -254,3 +254,29 @@ console.log('decoration: ok')
 }
 
 console.log('decoration: ok (approval)')
+
+// --- A recorded failure is cleared by a later success of the same step. ---------------------
+// The panel showed "approval: this.applyApproval is not a function" long after the method was
+// restored, because a failure was recorded and never cleared. An old error must not outlive its cause.
+{
+  const { sessions, store } = harness()
+  // A member whose approval step throws, then a member whose approval step succeeds.
+  const work = { id: 'wrk_x', memberId: 'mem_x', status: 'running', sessionId: 'session-x' }
+  sessions.crew.workForSession = (id) => (id === 'session-x' ? work : undefined)
+  sessions.crew.member = () => ({ id: 'mem_x', name: 'Scout', approval: 'workspace-write' })
+  sessions.ctx.get = () => ({ set: () => { throw new Error('this.applyApproval is not a function') } })
+  sessions.decorate(fakeAgent({ id: 'session-x', preset: 'standard', header: { origin: 'subagent', delegationDepth: 1 } }))
+  assert.equal(store.state.lastError.where, 'approval')
+  assert.match(store.state.lastError.message, /not a function/)
+
+  // The same step succeeding later clears the record.
+  const second = harness()
+  second.store.state.lastError = store.state.lastError
+  second.sessions.crew.workForSession = (id) => (id === 'session-y' ? { ...work, sessionId: 'session-y' } : undefined)
+  second.sessions.crew.member = () => ({ id: 'mem_x', name: 'Scout', approval: 'workspace-write' })
+  second.sessions.ctx.get = () => ({ set: () => {} })
+  second.sessions.decorate(fakeAgent({ id: 'session-y', preset: 'standard', header: { origin: 'subagent', delegationDepth: 1 } }))
+  assert.equal(second.store.state.lastError, null, 'a stale failure is cleared once its step works')
+}
+
+console.log('decoration: ok (stale error cleared)')
