@@ -22,8 +22,14 @@ Crew is a DSH bundle with two halves and no build step.
   and opening it falls through to DSH's "choose workspace" flow, which creates a different session.
   It is renamed **Crew Lead** after it resolves. Its tools and prompt section are registered on
   `agent/created` (and on `resolveAgent`) for that exact session id and preset.
-- The `dsh-crew-lead` preset is declared in this bundle's patch: persona, instructions, time, files,
-  search, shell and jobs, skills, compaction, todo and web. Crew adds its own tools on top.
+- The `dsh-crew-lead` preset is declared in this bundle's patch: persona, instructions, time,
+  read-only files, search, skills, compaction, todo and web. It has **no shell and no editor**.
+- On top of that, `decorate` installs `tools.restrict({ allow: LEAD_TOOLS })` for the Lead: the crew
+  tools plus read/search/web/skill/todo/ask. The Lead cannot edit, write, run a command, or reach the
+  generic `tool_call` bridge or the profile's MCP tools, so coordination is the only way it can act.
+
+  This is deliberate. A Lead that can code does the work itself — the first live session proved it,
+  calling `bash` and `read` for 15 steps and never dispatching.
 - A member runs as a continuable child: the first dispatch calls `ctx.subagents.startActivation({ provider, name, prompt, parent: lead, cwd, agentOptions })`; later dispatches call `ctx.subagents.sendMessage(lead, member.sessionId, …)`.
 - The member's last assistant message is kept on `turn/end` if no report tool call arrived, so a report is never lost.
 - A member calls `crew_report` to settle its work early with `done`, `blocked` or `waiting`.

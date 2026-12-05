@@ -49,6 +49,16 @@ node -e "import('@deepseek-ai/dsh-tool-fs-search/lib/index.js').then(m => m.Conf
 If a future required key is added, the plugin now logs the failure and falls back to `standard` for the
 Lead, so the panel stays usable while the preset is repaired.
 
+## Delegation is enforced, not requested
+
+The first live Lead session (`session-f6836eba…`) had the full tool surface and did the work with
+`bash`, `read` and `grep` for fifteen steps without dispatching. The session log showed `[Crew]` in
+the system prompt and every `crew_*` tool in the request header, so registration and prompting were
+correct; the tool surface was the problem.
+
+The Lead now runs without a shell or editor and with `tools.restrict({ allow: LEAD_TOOLS })`.
+`tests/lead.mjs` asserts the restriction includes `crew_dispatch` and excludes `bash` and `edit`.
+
 ## Pending the restart
 
 The running process still holds the pre-fix modules, so these were verified by test rather than live:

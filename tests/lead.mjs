@@ -7,6 +7,7 @@ const PRESET = 'dsh-crew-lead'
 const created = []
 const renamed = []
 const decorated = []
+const restrictions = []
 let resolvePreset = PRESET
 
 function fakeStore(state) {
@@ -25,7 +26,10 @@ function fakeAgent(id, preset) {
     id,
     session: { id, header: { agentPreset: preset }, deriveMessages: () => [] },
     ctx: {
-      tools: { register: (tool) => { decorated.push(tool.name); return () => {} } },
+      tools: {
+        register: (tool) => { decorated.push(tool.name); return () => {} },
+        restrict: (restriction) => { restrictions.push(restriction); return () => {} },
+      },
       systemPrompt: { section: () => () => {} },
     },
   }
@@ -64,6 +68,9 @@ assert.equal(created[0].workspaceId, 'ws-existing')
 assert.equal(created[0].cwd, undefined)
 assert.deepEqual(renamed.at(-1), { sessionId: created[0].sessionId, title: 'Crew Lead' })
 assert.ok(decorated.includes('crew_members'))
+assert.ok(restrictions.some((r) => Array.isArray(r.allow) && r.allow.includes('crew_dispatch')))
+assert.ok(!restrictions.at(-1).allow.includes('bash'))
+assert.ok(!restrictions.at(-1).allow.includes('edit'))
 
 // A stored session on another preset is replaced rather than reused.
 assert.equal(await sessions.ensureLead(), agent)
